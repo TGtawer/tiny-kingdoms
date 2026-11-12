@@ -2,12 +2,10 @@
   "id": "dev_three",
   "chapter": 0,
   "index": 5,
-  "playerStartGold": 20,
   "enemy": {
     "productionMult": 0.7,
     "aiThinkMs": 1500,
     "aggression": 0.6,
-    "startGold": 0,
     "leader": "baron"
   },
   "nodes": [
@@ -18,7 +16,6 @@
       "size": "large",
       "owner": "player",
       "troops": 10,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -29,7 +26,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 3,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -39,7 +35,6 @@
       "size": "large",
       "owner": "enemy",
       "troops": 10,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -50,7 +45,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 3,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -60,7 +54,6 @@
       "size": "large",
       "owner": "enemy2",
       "troops": 10,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -71,7 +64,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 3,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -81,7 +73,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 1,
-      "hasGoldVein": false,
       "building": null
     }
   ],
@@ -118,7 +109,6 @@
   "enemy2": {
     "productionMult": 0.7,
     "aiThinkMs": 1500,
-    "aggression": 0.6,
-    "startGold": 0
+    "aggression": 0.6
   }
 }

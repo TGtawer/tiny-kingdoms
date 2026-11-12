@@ -1,12 +1,12 @@
 import type { Lang } from '../../i18n/i18n';
-import { BONUSES, BUILDING_TYPES, SPELL_IDS, SPELL_UPGRADES, STARS, type BuildingType, type SpellId } from '../../config/balance';
+import { BONUSES, SPELL_IDS, SPELL_UPGRADES, STARS, type SpellId } from '../../config/balance';
 import { BONUS_IDS, defaultProgress, type BonusId, type Progress } from '../meta/Progress';
 import { TOUR_STEPS, type TourState, type TourStep } from '../meta/onboarding';
 import { clampVolume, DEFAULT_VOLUME } from '../meta/settings';
 import { totalStars } from '../meta/stars';
 
 /** Bump when the shape changes, and add a migration from the previous version. */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 export interface SaveData {
   version: number;
@@ -87,6 +87,22 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v10 (settings panel): volumes start full and the language follows the platform (sanitizeSettings fills them);
   // the sound and music switches are kept as they were.
   9: (d) => ({ ...d, version: 10 }),
+  // v11: no gold and no building (GDD 3.4, 3.7). The gold income bonus is gone: the crystals spent on it come back
+  // (its prices then: round(50 × 1.35^(n−1)) for level n); buildings are no longer learned.
+  10: (d) => {
+    const progress: Record<string, unknown> = isObject(d.progress) ? { ...d.progress } : {};
+    delete progress.learned;
+    if (isObject(progress.bonuses)) {
+      const bonuses = { ...progress.bonuses };
+      const levels = Math.max(0, Math.min(10, Math.floor(num(bonuses.goldIncome, 0))));
+      let refund = 0;
+      for (let n = 1; n <= levels; n++) refund += Math.round(50 * 1.35 ** (n - 1));
+      delete bonuses.goldIncome;
+      progress.bonuses = bonuses;
+      progress.crystals = num(progress.crystals, 0) + refund;
+    }
+    return { ...d, version: 11, progress };
+  },
 };
 
 /**
@@ -157,9 +173,6 @@ function sanitizeProgress(raw: unknown): Progress {
   }
   const active = raw.activeSpell as SpellId;
   progress.activeSpell = progress.unlockedSpells.includes(active) ? active : (progress.unlockedSpells[0] ?? null);
-  if (Array.isArray(raw.learned)) {
-    progress.learned = [...new Set(raw.learned.filter((b): b is BuildingType => BUILDING_TYPES.includes(b as BuildingType)))];
-  }
   const tour = isObject(raw.onboarding) ? raw.onboarding.upgradesTour : undefined;
   if (tour === 'done' || tour === 'pending' || TOUR_STEPS.includes(tour as TourStep)) {
     progress.onboarding.upgradesTour = tour as TourState;

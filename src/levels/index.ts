@@ -39,7 +39,7 @@ export const FIRST_LEVEL: LevelData = ALL_LEVELS[0]!;
 export const DEV_LEVELS: readonly LevelData[] = [devSpecials, devHold, devSurvive, devCitadel, devThree, devDragon, devPass].map(loadLevel);
 
 /**
- * Performance stress level (ARCHITECTURE.md «Производительность»): 20 large nodes with level 3 barracks. In dev,
+ * Performance stress level (ARCHITECTURE.md «Производительность»): 20 large nodes with barracks. In dev,
  * ?level=dev_stress runs the stress driver (core/dev/stress.ts) instead of the AI: ~600 units on the field.
  * Not a playable level, so it is not in DEV_LEVELS (their AI-vs-AI test).
  */

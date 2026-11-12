@@ -2,12 +2,10 @@
   "id": "dev_stress",
   "chapter": 0,
   "index": 9,
-  "playerStartGold": 0,
   "enemy": {
     "productionMult": 1,
     "aiThinkMs": 1000,
-    "aggression": 1,
-    "startGold": 0
+    "aggression": 1
   },
   "nodes": [
     {
@@ -17,10 +15,8 @@
       "size": "large",
       "owner": "player",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -30,10 +26,8 @@
       "size": "large",
       "owner": "player",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -43,10 +37,8 @@
       "size": "large",
       "owner": "player",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -56,10 +48,8 @@
       "size": "large",
       "owner": "enemy",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -69,10 +59,8 @@
       "size": "large",
       "owner": "enemy",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -82,10 +70,8 @@
       "size": "large",
       "owner": "player",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -95,10 +81,8 @@
       "size": "large",
       "owner": "player",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -108,10 +92,8 @@
       "size": "large",
       "owner": "enemy",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -121,10 +103,8 @@
       "size": "large",
       "owner": "enemy",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -134,10 +114,8 @@
       "size": "large",
       "owner": "enemy",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -147,10 +125,8 @@
       "size": "large",
       "owner": "player",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -160,10 +136,8 @@
       "size": "large",
       "owner": "player",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -173,10 +147,8 @@
       "size": "large",
       "owner": "player",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -186,10 +158,8 @@
       "size": "large",
       "owner": "enemy",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -199,10 +169,8 @@
       "size": "large",
       "owner": "enemy",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -212,10 +180,8 @@
       "size": "large",
       "owner": "player",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -225,10 +191,8 @@
       "size": "large",
       "owner": "player",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -238,10 +202,8 @@
       "size": "large",
       "owner": "enemy",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -251,10 +213,8 @@
       "size": "large",
       "owner": "enemy",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     },
     {
@@ -264,10 +224,8 @@
       "size": "large",
       "owner": "enemy",
       "troops": 50,
-      "hasGoldVein": false,
       "building": {
-        "type": "barracks",
-        "level": 3
+        "type": "barracks"
       }
     }
   ],

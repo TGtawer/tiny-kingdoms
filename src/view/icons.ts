@@ -5,14 +5,6 @@ import { roundedPolygon } from './roundedPolygon';
 
 // Simple cartoon icons drawn with Graphics, centered at (x, y), fitting in a box of `size`.
 
-export function drawCoin(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number): void {
-  const r = size / 2;
-  g.fillStyle(COLORS.goldDark, 1).fillCircle(x, y + r * 0.12, r);
-  g.fillStyle(COLORS.gold, 1).fillCircle(x, y, r);
-  g.lineStyle(Math.max(1, r * 0.16), COLORS.goldDark, 1).strokeCircle(x, y, r * 0.62);
-  g.fillStyle(0xffffff, 0.55).fillCircle(x - r * 0.35, y - r * 0.35, r * 0.18);
-}
-
 export function drawBuilding(
   g: Phaser.GameObjects.Graphics,
   type: BuildingType,
@@ -25,16 +17,6 @@ export function drawBuilding(
   g.lineStyle(line, COLORS.outline, 1);
 
   switch (type) {
-    case 'mine': {
-      // Cave arch with a gold nugget.
-      g.fillStyle(0x8b6b4a, 1);
-      g.fillRoundedRect(x - s * 0.9, y - s * 0.6, s * 1.8, s * 1.4, s * 0.6);
-      g.strokeRoundedRect(x - s * 0.9, y - s * 0.6, s * 1.8, s * 1.4, s * 0.6);
-      g.fillStyle(0x2b2118, 1).fillRoundedRect(x - s * 0.45, y - s * 0.15, s * 0.9, s * 0.95, s * 0.4);
-      g.fillStyle(COLORS.gold, 1).fillCircle(x + s * 0.05, y + s * 0.5, s * 0.3);
-      g.strokeCircle(x + s * 0.05, y + s * 0.5, s * 0.3);
-      break;
-    }
     case 'barracks': {
       // Tent with a flag.
       g.fillStyle(0xf4e3c1, 1);
@@ -219,19 +201,6 @@ export function drawKind(g: Phaser.GameObjects.Graphics, kind: NodeKind, x: numb
   const line = Math.max(1, size * 0.08);
   g.lineStyle(line, COLORS.outline, 1);
   switch (kind) {
-    case 'temple': {
-      // Roof and three columns.
-      g.fillStyle(0xf4efe2, 1);
-      g.fillTriangle(x - s * 0.95, y - s * 0.35, x + s * 0.95, y - s * 0.35, x, y - s * 0.95);
-      g.strokeTriangle(x - s * 0.95, y - s * 0.35, x + s * 0.95, y - s * 0.35, x, y - s * 0.95);
-      for (const dx of [-0.6, 0, 0.6]) {
-        g.fillRect(x + s * (dx - 0.13), y - s * 0.3, s * 0.26, s * 0.95);
-        g.strokeRect(x + s * (dx - 0.13), y - s * 0.3, s * 0.26, s * 0.95);
-      }
-      g.fillRect(x - s * 0.95, y + s * 0.65, s * 1.9, s * 0.25);
-      g.strokeRect(x - s * 0.95, y + s * 0.65, s * 1.9, s * 0.25);
-      break;
-    }
     case 'fortress': {
       // Shield.
       g.fillStyle(0x9aa3ad, 1);
@@ -243,14 +212,18 @@ export function drawKind(g: Phaser.GameObjects.Graphics, kind: NodeKind, x: numb
       g.fillStyle(COLORS.outline, 1).fillRect(x - s * 0.08, y - s * 0.6, s * 0.16, s * 1.1);
       break;
     }
-    case 'chest': {
-      g.fillStyle(0xa86a32, 1);
-      g.fillRoundedRect(x - s * 0.9, y - s * 0.55, s * 1.8, s * 0.6, { tl: s * 0.4, tr: s * 0.4, bl: 0, br: 0 });
-      g.fillRect(x - s * 0.9, y + s * 0.05, s * 1.8, s * 0.8);
-      g.strokeRoundedRect(x - s * 0.9, y - s * 0.55, s * 1.8, s * 0.6, { tl: s * 0.4, tr: s * 0.4, bl: 0, br: 0 });
-      g.strokeRect(x - s * 0.9, y + s * 0.05, s * 1.8, s * 0.8);
-      g.fillStyle(COLORS.gold, 1).fillRect(x - s * 0.18, y - s * 0.1, s * 0.36, s * 0.4);
-      g.strokeRect(x - s * 0.18, y - s * 0.1, s * 0.36, s * 0.4);
+    case 'altar': {
+      // Stone altar with a magic flame (spell points come faster).
+      g.fillStyle(0xc9c3b6, 1);
+      g.fillRect(x - s * 0.8, y + s * 0.45, s * 1.6, s * 0.4);
+      g.strokeRect(x - s * 0.8, y + s * 0.45, s * 1.6, s * 0.4);
+      g.fillRect(x - s * 0.5, y + s * 0.05, s * 1.0, s * 0.4);
+      g.strokeRect(x - s * 0.5, y + s * 0.05, s * 1.0, s * 0.4);
+      g.fillStyle(0x8f6bff, 1);
+      g.fillEllipse(x, y - s * 0.3, s * 0.8, s * 0.75);
+      g.fillTriangle(x - s * 0.36, y - s * 0.38, x + s * 0.36, y - s * 0.38, x, y - s * 0.98);
+      g.strokeEllipse(x, y - s * 0.3, s * 0.8, s * 0.75);
+      g.fillStyle(0xe6dcff, 1).fillEllipse(x, y - s * 0.22, s * 0.32, s * 0.36);
       break;
     }
     case 'portal': {

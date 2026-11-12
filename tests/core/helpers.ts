@@ -12,7 +12,6 @@ export function node(id: string, x: number, y: number, extra: Partial<LevelNode>
     size: 'small',
     owner: 'neutral',
     troops: 0,
-    hasGoldVein: false,
     building: null,
     ...extra,
   };
@@ -25,8 +24,7 @@ export function level(nodes: LevelNode[], roads: Array<[string, string]>, extra:
     index: 1,
     nodes,
     roads,
-    enemy: { productionMult: 1, aiThinkMs: 1000, aggression: 0.5, startGold: 0 },
-    playerStartGold: 0,
+    enemy: { productionMult: 1, aiThinkMs: 1000, aggression: 0.5 },
     ...extra,
   };
 }
@@ -62,12 +60,9 @@ export function run(world: World, ticks: number, commands: Command[] = []): void
   for (let i = 0; i < ticks; i++) step(world, i === 0 ? commands : []);
 }
 
-/** Disables troop and gold production for both sides, to isolate other rules. */
+/** Disables troop production for all sides, to isolate other rules (spell points still come with time). */
 export function freezeEconomy(world: World): World {
-  for (const side of Object.values(world.sides)) {
-    side.modifiers.troopProductionMult = 0;
-    side.modifiers.goldIncomeMult = 0;
-  }
+  for (const side of Object.values(world.sides)) side.modifiers.troopProductionMult = 0;
   return world;
 }
 

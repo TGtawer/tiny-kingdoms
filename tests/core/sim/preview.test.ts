@@ -35,7 +35,7 @@ describe('previewAttack', () => {
         [
           node('A', 0.1, 0.2, { owner: 'player', troops: 10 }),
           node('B', 0.1, 0.8, { owner: 'player', troops: 10 }),
-          node('T', 0.6, 0.5, { owner: 'neutral', troops: 4, building: { type: 'tower', level: 1 } }),
+          node('T', 0.6, 0.5, { owner: 'neutral', troops: 4, building: { type: 'tower' } }),
         ],
         [
           ['A', 'T'],
@@ -45,22 +45,22 @@ describe('previewAttack', () => {
     );
     // T is small: units arrive 0.035 from its center, so a unit walks (0.13 - 0.035) / 0.12 ≈ 0.79 s through the zone.
     expect(towerZoneSec(world.nodes.T!)).toBeCloseTo((BUILDINGS.tower.zone - STREAM.edgeDist.small) / ARMY.speed, 9);
-    // 18 units, streams of 9 leave in 1.8 s: the tower takes 1 + ⌊1 × (1.8 + 0.79)⌋ = 3; 15 > 4 defenders.
-    expect(towerKillsEstimate(world.nodes.T!, 18, 9)).toBe(3);
+    // 18 units, streams of 9 leave in 1.8 s: the tower (2 shots/s) takes 1 + ⌊2 × (1.8 + 0.79)⌋ = 6; 12 > 4 defenders.
+    expect(towerKillsEstimate(world.nodes.T!, 18, 9)).toBe(6);
     expect(previewAttack(world, 'player', ['A', 'B'], 'swipe', 'T')).toEqual({ sent: 18, defenders: 4, wins: true });
-    // A single stream of 9: 9 - 3 = 6 is not more than 6 defenders; against 5 it wins.
-    world.nodes.T!.troops = 6;
+    // A single stream of 9: 9 - 6 = 3 is not more than 3 defenders; against 2 it wins.
+    world.nodes.T!.troops = 3;
     expect(previewAttack(world, 'player', ['A'], 'swipe', 'T').wins).toBe(false);
-    world.nodes.T!.troops = 5;
+    world.nodes.T!.troops = 2;
     expect(previewAttack(world, 'player', ['A'], 'swipe', 'T').wins).toBe(true);
   });
 
-  it('tower estimate: never more than the units sent; level 3 shoots three times as fast', () => {
-    const world = lineWorld({ N: { troops: 0, building: { type: 'tower', level: 3 } } });
+  it('tower estimate: never more than the units sent; none without a tower', () => {
+    const world = lineWorld({ N: { troops: 0, building: { type: 'tower' } } });
     const n = world.nodes.N!;
     expect(towerKillsEstimate(n, 2, 2)).toBe(2);
-    // 10 units leave in 2 s, then 0.75 s through the zone: 1 + ⌊3 × 2.75⌋ = 9.
-    expect(towerKillsEstimate(n, 10, 10)).toBe(9);
+    // 10 units leave in 2 s, then 0.75 s through the zone: 1 + ⌊2 × 2.75⌋ = 6.
+    expect(towerKillsEstimate(n, 10, 10)).toBe(6);
     expect(towerKillsEstimate(lineWorld().nodes.N!, 10, 10)).toBe(0);
   });
 

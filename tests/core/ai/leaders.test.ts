@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, LEADERS, TICK_MS, type LeaderId } from '../../../src/config/balance';
+import { LEADERS, TICK_MS, type LeaderId } from '../../../src/config/balance';
 import { aiParamsFromLevel, aiStep, createAi, recentDrop, type AiState } from '../../../src/core/ai/EnemyAI';
 import { validateLevel } from '../../../src/core/level/schema';
 import type { Command } from '../../../src/core/sim/commands';
 import { step } from '../../../src/core/sim/tick';
-import { createWorld, reindexRoads, type World } from '../../../src/core/sim/World';
+import { createWorld, type World } from '../../../src/core/sim/World';
 import { level, lineWorld, node, placeUnit } from '../helpers';
 
-const leaderAi = (leader: LeaderId): AiState => createAi('enemy', aiParamsFromLevel({ productionMult: 1, startGold: 0, leader }));
+const leaderAi = (leader: LeaderId): AiState => createAi('enemy', aiParamsFromLevel({ productionMult: 1, leader }));
 
 /** The AI's next decision right now. */
 function decide(world: World, ai: AiState): Command[] {
@@ -15,14 +15,14 @@ function decide(world: World, ai: AiState): Command[] {
   return aiStep(world, ai);
 }
 
-/** Player P — neutral N — enemy E, with a gold vein on E and a far rear enemy node R. */
+/** Player P — neutral N — enemy E, and a far rear enemy node R. */
 function arena(): World {
   return createWorld(
     level(
       [
         node('P', 0.1, 0.5, { owner: 'player', troops: 10 }),
         node('N', 0.4, 0.5, { troops: 3 }),
-        node('E', 0.7, 0.5, { owner: 'enemy', troops: 20, size: 'large', hasGoldVein: true }),
+        node('E', 0.7, 0.5, { owner: 'enemy', troops: 20, size: 'large' }),
         node('R', 0.95, 0.5, { owner: 'enemy', troops: 5 }),
       ],
       [
@@ -36,12 +36,12 @@ function arena(): World {
 
 describe('leader presets', () => {
   it('level fields override the preset', () => {
-    expect(aiParamsFromLevel({ productionMult: 1, startGold: 0, leader: 'king' })).toMatchObject({
+    expect(aiParamsFromLevel({ productionMult: 1, leader: 'king' })).toMatchObject({
       leader: 'king',
       aggression: LEADERS.king.aggression,
       thinkMs: LEADERS.king.thinkMs,
     });
-    expect(aiParamsFromLevel({ productionMult: 1, startGold: 0, leader: 'king', aggression: 0.9, aiThinkMs: 700 })).toMatchObject({
+    expect(aiParamsFromLevel({ productionMult: 1, leader: 'king', aggression: 0.9, aiThinkMs: 700 })).toMatchObject({
       aggression: 0.9,
       thinkMs: 700,
     });
@@ -55,32 +55,28 @@ describe('leader presets', () => {
         ['n', 'e'],
       ],
     );
-    l.enemy = { productionMult: 1, startGold: 0, leader: 'baron' };
+    l.enemy = { productionMult: 1, leader: 'baron' };
     expect(validateLevel(l).ok).toBe(true);
-    l.enemy = { productionMult: 1, startGold: 0 };
+    l.enemy = { productionMult: 1 };
     expect(validateLevel(l).ok).toBe(false);
-    l.enemy = { productionMult: 1, startGold: 0, leader: 'pirate' as LeaderId };
+    l.enemy = { productionMult: 1, leader: 'pirate' as LeaderId };
     expect(validateLevel(l).ok).toBe(false);
   });
 });
 
-describe('dwarf (builder)', () => {
-  it('builds a mine before its first attack, and does not attack early', () => {
+describe('dwarf (slow starter)', () => {
+  it('does not attack before attackAfterMs, then does', () => {
     const world = arena();
-    world.sides.enemy.gold = BUILDINGS.cost[0];
     const ai = leaderAi('dwarf');
-    let firstBuild = Infinity;
     let firstAttack = Infinity;
     const attackAfterTicks = LEADERS.dwarf.attackAfterMs / TICK_MS;
     while (world.tick < attackAfterTicks + 300 && !world.winner) {
       const cmds = aiStep(world, ai);
-      if (cmds.some((c) => c.type === 'build') && firstBuild === Infinity) firstBuild = world.tick;
       if (cmds.some((c) => c.type === 'send' && world.nodes[c.to]!.owner !== 'enemy') && firstAttack === Infinity) firstAttack = world.tick;
       step(world, cmds);
     }
-    expect(firstBuild).toBeLessThan(firstAttack);
     expect(firstAttack).toBeGreaterThanOrEqual(attackAfterTicks);
-    expect(world.nodes.E!.building?.type).toBe('mine');
+    expect(firstAttack).toBeLessThan(Infinity);
   });
 });
 
@@ -94,31 +90,9 @@ describe('baron (aggressor)', () => {
     expect(king.some((c) => c.type === 'send' && c.to === 'N')).toBe(false);
   });
 
-  it('hardly builds: keeps a big reserve', () => {
-    const world = arena();
-    world.tick = 10;
-    world.sides.enemy.gold = BUILDINGS.cost[0] + LEADERS.baron.buildReserve - 1;
-    expect(decide(world, leaderAi('baron')).filter((c) => c.type === 'build')).toEqual([]);
-    world.sides.enemy.gold = BUILDINGS.cost[0] + LEADERS.baron.buildReserve;
-    expect(decide(world, leaderAi('baron'))).toContainEqual(expect.objectContaining({ type: 'build', building: 'barracks' }));
-  });
 });
 
 describe('king (defender)', () => {
-  it('puts towers on the front line after the mine, where others build barracks in the rear', () => {
-    const world = arena();
-    // F: an empty enemy node on the border (next to the neutral N).
-    world.nodes.F = { ...world.nodes.R!, id: 'F', x: 0.55, y: 0.8, troops: 5 };
-    world.roads.push(['N', 'F'], ['F', 'E']);
-    reindexRoads(world);
-    world.tick = 10;
-    world.nodes.E!.building = { type: 'mine', level: 1 };
-    world.sides.enemy.gold = BUILDINGS.cost[0];
-    expect(decide(structuredClone(world), leaderAi('king'))).toContainEqual({ type: 'build', side: 'enemy', nodeId: 'F', building: 'tower' });
-    const plain = createAi('enemy', { thinkMs: 1000, aggression: LEADERS.king.aggression });
-    expect(decide(world, plain)).toContainEqual({ type: 'build', side: 'enemy', nodeId: 'R', building: 'barracks' });
-  });
-
   it('counter-attacks right after being attacked', () => {
     // E (19 troops) swipes 18.
     const world = lineWorld({ P: { troops: 8 }, N: { owner: 'player', troops: 8 }, E: { troops: 19 } });

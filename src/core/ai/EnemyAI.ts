@@ -1,6 +1,6 @@
-import { AI, ARMY, BUILDINGS, LEADERS, STREAM, TICK_MS, type BuildingType, type LeaderId, type LeaderPreset } from '../../config/balance';
+import { AI, ARMY, LEADERS, STREAM, TICK_MS, type LeaderId, type LeaderPreset } from '../../config/balance';
 import { towerRate } from '../sim/combat';
-import { buildCost, sendAmount, validate, type Command, type SendMode } from '../sim/commands';
+import { sendAmount, validate, type Command, type SendMode } from '../sim/commands';
 import { nodeCapacity, troopRate } from '../sim/economy';
 import { armyPath, routeLength } from '../sim/pathfinding';
 import { towerKillsEstimate, towerZoneSec } from '../sim/preview';
@@ -12,8 +12,6 @@ import type { Goal } from '../sim/victory';
 
 /** Behaviour knobs of a leader; a leaderless AI uses these neutral values. */
 const NO_LEADER: Omit<LeaderPreset, 'aggression' | 'thinkMs'> = {
-  build: 'normal',
-  buildReserve: 0,
   opponentMarginExtra: 0,
   retaliateMs: 0,
   attackAfterMs: 0,
@@ -147,17 +145,15 @@ interface Plan {
   commands: Command[];
   /** Troops already ordered out of a node in this decision. */
   sent: Map<string, number>;
-  gold: number;
 }
 
 function think(world: World, ai: AiState): Command[] {
   const side = ai.side;
   const dist = new Distances(world, side);
-  const plan: Plan = { commands: [], sent: new Map(), gold: world.sides[side].gold };
+  const plan: Plan = { commands: [], sent: new Map() };
 
   evadeDragon(world, side, dist, plan);
   const threatened = defend(world, side, dist, plan);
-  spendGold(world, side, ai.params.aggression, styleOf(ai.params), threatened, plan);
   if (world.tick * TICK_MS >= styleOf(ai.params).attackAfterMs) attack(world, ai, threatened, dist, plan);
   consolidate(world, side, threatened, dist, plan);
 
@@ -263,7 +259,7 @@ function threats(world: World, side: Side): Map<string, Threat> {
 
 /** How much an own node is worth keeping: its size, plus its building (a lost building goes to the enemy intact). */
 function keepValue(node: NodeState): number {
-  return AI.sizeValue[node.size] + (node.building ? AI.buildingValueBonus * node.building.level : 0);
+  return AI.sizeValue[node.size] + (node.building ? AI.buildingValueBonus : 0);
 }
 
 /**
@@ -300,76 +296,6 @@ function defend(world: World, side: Side, dist: Distances, plan: Plan): Set<stri
     }
   }
   return threatened;
-}
-
-// ---- Economy ------------------------------------------------------------------------------------
-
-function isFrontier(world: World, node: NodeState, side: Side): boolean {
-  return world.roads.some(([a, b]) => {
-    const other = a === node.id ? b : b === node.id ? a : null;
-    return other !== null && world.nodes[other]!.owner !== side;
-  });
-}
-
-/** One build or upgrade per decision; the order depends on the leader's build style (see BuildStyle). */
-function spendGold(
-  world: World,
-  side: Side,
-  aggression: number,
-  style: Omit<LeaderPreset, 'aggression' | 'thinkMs'>,
-  threatened: Set<string>,
-  plan: Plan,
-): void {
-  const nodes = own(world, side);
-  // Temples can't hold buildings.
-  const empty = nodes.filter((n) => !n.building && n.kind !== 'temple');
-  const buildPrice = buildCost(0)!;
-  const reserve = style.build === 'rare' ? style.buildReserve : 0;
-
-  const tryBuild = (node: NodeState | undefined, building: BuildingType): boolean => {
-    if (!node || plan.gold < buildPrice + reserve) return false;
-    plan.gold -= buildPrice;
-    plan.commands.push({ type: 'build', side, nodeId: node.id, building });
-    return true;
-  };
-
-  const bySize = [...empty].sort((a, b) => nodeCapacity(b) - nodeCapacity(a));
-  const rear = bySize.find((n) => !isFrontier(world, n, side));
-  const front = bySize.find((n) => isFrontier(world, n, side));
-  const threatenedEmpty = empty.find((n) => threatened.has(n.id));
-
-  if (style.build === 'rare') {
-    // Barracks only, and only with gold to spare.
-    if (tryBuild(rear ?? bySize[0], 'barracks')) return;
-  } else {
-    // 1. Mines pay for everything else.
-    if (tryBuild(empty.find((n) => n.hasGoldVein), 'mine')) return;
-    // 2. Front line: towers on threatened nodes (defensive: on every front-line node).
-    if (tryBuild(threatenedEmpty, 'tower')) return;
-    if (style.build === 'defensive' && tryBuild(front, 'tower')) return;
-    // 3. Barracks on the biggest empty rear node; on the front, towers for cautious AIs and barracks for aggressive ones.
-    if (tryBuild(rear, 'barracks')) return;
-    const frontBuilding: BuildingType =
-      style.build === 'economy' ? 'barracks' : aggression < AI.towerAggressionThreshold ? 'tower' : 'barracks';
-    if (tryBuild(bySize[0], frontBuilding)) return;
-  }
-  if (plan.gold < reserve) return;
-
-  // 4. Upgrades, lowest level first: mines, barracks, towers (defensive: towers first).
-  const order: BuildingType[] = style.build === 'defensive' ? ['tower', 'mine', 'barracks'] : ['mine', 'barracks', 'tower'];
-  const upgradable = nodes
-    .filter((n) => n.building && n.building.level < BUILDINGS.maxLevel)
-    .sort(
-      (a, b) =>
-        order.indexOf(a.building!.type) - order.indexOf(b.building!.type) || a.building!.level - b.building!.level,
-    );
-  for (const node of upgradable) {
-    const cost = buildCost(node.building!.level)!;
-    if (plan.gold < cost + reserve) continue;
-    plan.gold -= cost;
-    plan.commands.push({ type: 'upgrade', side, nodeId: node.id });
-    return;
-  }
 }
 
 // ---- Attack -------------------------------------------------------------------------------------
@@ -446,16 +372,22 @@ function requiredForce(world: World, target: NodeState, eta: number, margin: num
 
 function targetValue(side: Side, target: NodeState, aggression: number): number {
   let value = AI.sizeValue[target.size];
-  if (target.hasGoldVein) value += AI.goldVeinValue;
-  if (target.building) value += AI.buildingValueBonus * target.building.level;
-  if (target.kind === 'temple') value += AI.templeValue;
-  if (target.kind === 'chest') value += AI.chestValue;
+  if (target.building) value += AI.buildingValueBonus;
+  if (target.kind === 'altar') value += AI.altarValue;
   // The player and a second enemy are equal targets (GDD 3.2).
   if (isRival(side, target.owner)) value *= 1 + aggression * AI.opponentTargetBonus;
+  if (target.building) value *= AI.buildingValueMult;
   return value;
 }
 
 // ---- Consolidation ------------------------------------------------------------------------------
+
+function isFrontier(world: World, node: NodeState, side: Side): boolean {
+  return world.roads.some(([a, b]) => {
+    const other = a === node.id ? b : b === node.id ? a : null;
+    return other !== null && world.nodes[other]!.owner !== side;
+  });
+}
 
 /** Rear nodes near capacity push troops one step towards the nearest foreign node, so production isn't wasted. */
 function consolidate(world: World, side: Side, threatened: Set<string>, dist: Distances, plan: Plan): void {

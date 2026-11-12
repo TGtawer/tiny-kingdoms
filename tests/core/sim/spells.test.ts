@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPELLS, TICK_MS } from '../../../src/config/balance';
+import { SPELL_POINTS, SPELLS, TICK_MS } from '../../../src/config/balance';
 import { validate, type CastSpell } from '../../../src/core/sim/commands';
 import { fireballKill, shieldTicks } from '../../../src/core/sim/spells';
 import { step, type TickEvent } from '../../../src/core/sim/tick';
@@ -8,10 +8,13 @@ import { freezeEconomy, lineWorld, placeUnit, run } from '../helpers';
 
 const cast = (spell: CastSpell['spell'], nodeId: string): CastSpell => ({ type: 'cast', side: 'player', spell, nodeId });
 
-function spellWorld(overrides: Parameters<typeof lineWorld>[0] = {}, gold = 1000) {
-  return freezeEconomy(
-    lineWorld(overrides, { playerStartGold: gold }, { player: { unlockedSpells: ['fireball', 'reinforcement', 'shield'] } }),
-  );
+/** Spell points one tick adds (they come with time, after the commands of the tick). */
+const TICK_POINTS = (SPELL_POINTS.perSec * TICK_MS) / 1000;
+
+function spellWorld(overrides: Parameters<typeof lineWorld>[0] = {}, points = 1000) {
+  const world = freezeEconomy(lineWorld(overrides, {}, { player: { unlockedSpells: ['fireball', 'reinforcement', 'shield'] } }));
+  world.sides.player.points = points;
+  return world;
 }
 
 describe('fireball', () => {
@@ -19,7 +22,7 @@ describe('fireball', () => {
     const world = spellWorld({ E: { troops: 30 } });
     step(world, [cast('fireball', 'E')]);
     expect(world.nodes.E!.troops).toBeCloseTo(30 * (1 - SPELLS.fireball.killShare));
-    expect(world.sides.player.gold).toBe(1000 - SPELLS.fireball.cost);
+    expect(world.sides.player.points).toBeCloseTo(1000 - SPELLS.fireball.cost + TICK_POINTS, 9);
   });
 
   it('kills at least minKill, but not more than present', () => {
@@ -64,13 +67,14 @@ describe('reinforcement', () => {
 
 describe('cost, cooldown, unlock', () => {
   it('rejects locked spells', () => {
-    const world = freezeEconomy(lineWorld({}, { playerStartGold: 1000 }));
+    const world = freezeEconomy(lineWorld());
+    world.sides.player.points = 1000;
     expect(validate(world, cast('fireball', 'E'))).toBe('spellLocked');
   });
 
-  it('rejects when gold is short', () => {
+  it('rejects when points are short', () => {
     const world = spellWorld({}, SPELLS.fireball.cost - 1);
-    expect(validate(world, cast('fireball', 'E'))).toBe('notEnoughGold');
+    expect(validate(world, cast('fireball', 'E'))).toBe('notEnoughPoints');
   });
 
   it('cooldown blocks recasting for exactly cooldownSec', () => {
@@ -101,12 +105,12 @@ describe('cost, cooldown, unlock', () => {
 describe('shield', () => {
   const durationTicks = (SPELLS.shield.durationSec * 1000) / TICK_MS;
 
-  it('targets only own nodes and costs gold', () => {
+  it('targets only own nodes and costs points', () => {
     const world = spellWorld();
     expect(validate(world, cast('shield', 'E'))).toBe('invalidTarget');
     expect(validate(world, cast('shield', 'N'))).toBe('invalidTarget');
     step(world, [cast('shield', 'P')]);
-    expect(world.sides.player.gold).toBe(1000 - SPELLS.shield.cost);
+    expect(world.sides.player.points).toBeCloseTo(1000 - SPELLS.shield.cost + TICK_POINTS, 9);
     expect(world.nodes.P!.shieldTicks).toBe(durationTicks - 1);
   });
 

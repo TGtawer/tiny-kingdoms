@@ -261,7 +261,7 @@ export class NodeView extends Phaser.GameObjects.Container {
     }
     if (this.waveFrom !== null && now - this.waveAt >= CAPTURE_FX.waveMs) this.waveFrom = null;
     const bodyOwner = this.waveFrom ?? owner;
-    const key = `${bodyOwner}|${node.kind}|${node.size}|${node.building?.type ?? '-'}|${node.building?.level ?? 0}|${node.hasGoldVein}|${this.radius}`;
+    const key = `${bodyOwner}|${node.kind}|${node.size}|${node.building?.type ?? '-'}|${this.radius}`;
     if (key !== this.drawnKey) {
       this.drawnKey = key;
       this.drawBody(node, bodyOwner);
@@ -368,15 +368,6 @@ export class NodeView extends Phaser.GameObjects.Container {
     g.lineStyle(Math.max(2, r * 0.09), COLORS.outline, 1).strokeCircle(0, 0, r);
     g.fillStyle(0xffffff, 0.28).fillEllipse(-r * 0.3, -r * 0.45, r * 0.8, r * 0.38);
 
-    // Gold vein: nuggets at the lower left.
-    if (node.hasGoldVein) {
-      const vx = -r * 0.78;
-      const vy = r * 0.62;
-      g.fillStyle(COLORS.goldDark, 1).fillCircle(vx, vy, r * 0.24);
-      g.fillStyle(COLORS.gold, 1).fillCircle(vx - r * 0.05, vy - r * 0.04, r * 0.19);
-      g.fillStyle(COLORS.gold, 1).fillCircle(vx + r * 0.2, vy + r * 0.1, r * 0.12);
-    }
-
     // Special node badge at the bottom right.
     if (node.kind !== 'normal') {
       const kx = r * 0.74;
@@ -393,7 +384,7 @@ export class NodeView extends Phaser.GameObjects.Container {
       drawCrown(g, -r * 0.62, -r * 0.88, size);
     }
 
-    // Building badge at the top right, with level pips.
+    // Building badge at the top right (buildings have one level: no pips).
     if (node.building) {
       const bx = r * BADGE_OFFSET;
       const by = -r * BADGE_OFFSET;
@@ -401,12 +392,6 @@ export class NodeView extends Phaser.GameObjects.Container {
       g.fillStyle(COLORS.panel, 1).fillCircle(bx, by, br);
       g.lineStyle(Math.max(1.5, br * 0.14), COLORS.outline, 1).strokeCircle(bx, by, br);
       drawBuilding(g, node.building.type, bx, by, br * 1.25);
-      const pip = Math.max(px(3), br * 0.2);
-      for (let i = 0; i < node.building.level; i++) {
-        const px0 = bx + (i - (node.building.level - 1) / 2) * pip * 2.4;
-        g.fillStyle(COLORS.gold, 1).fillCircle(px0, by + br + pip * 0.6, pip);
-        g.lineStyle(Math.max(1, pip * 0.4), COLORS.outline, 1).strokeCircle(px0, by + br + pip * 0.6, pip);
-      }
     }
 
     const B = NODE_VIEW.bodyBox;

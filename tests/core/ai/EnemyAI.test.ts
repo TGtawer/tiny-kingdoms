@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI, BUILDINGS, TICK_MS } from '../../../src/config/balance';
+import { AI, TICK_MS } from '../../../src/config/balance';
 import { aiParamsFromLevel, aiStep, createAi, type AiParams } from '../../../src/core/ai/EnemyAI';
 import { validate, type Command } from '../../../src/core/sim/commands';
 import { step } from '../../../src/core/sim/tick';
@@ -37,7 +37,7 @@ describe('decision timing', () => {
   });
 
   it('waits for aiStartDelayMs before the first decision', () => {
-    const ai = createAi('enemy', aiParamsFromLevel({ productionMult: 1, aiThinkMs: 1000, aggression: 0.5, startGold: 0, aiStartDelayMs: 5000 }));
+    const ai = createAi('enemy', aiParamsFromLevel({ productionMult: 1, aiThinkMs: 1000, aggression: 0.5, aiStartDelayMs: 5000 }));
     expect(ai.nextThinkTick).toBe(5000 / TICK_MS);
   });
 
@@ -90,26 +90,6 @@ describe('attack', () => {
     const cmds = sends(decide(world, params(1)));
     expect(cmds.map((c) => c.from).sort()).toEqual(['E1', 'E2']);
     expect(cmds.every((c) => c.to === 'N')).toBe(true);
-  });
-});
-
-describe('economy', () => {
-  it('builds a mine on its gold vein first', () => {
-    const world = lineWorld({ E: { hasGoldVein: true } }, { enemy: { productionMult: 1, aiThinkMs: 1000, aggression: 0.5, startGold: BUILDINGS.cost[0] } });
-    expect(decide(world)).toContainEqual({ type: 'build', side: 'enemy', nodeId: 'E', building: 'mine' });
-  });
-
-  it('upgrades buildings when everything is built', () => {
-    const world = lineWorld(
-      { E: { hasGoldVein: true, building: { type: 'mine', level: 1 } } },
-      { enemy: { productionMult: 1, aiThinkMs: 1000, aggression: 0.5, startGold: BUILDINGS.cost[1] } },
-    );
-    expect(decide(world)).toContainEqual({ type: 'upgrade', side: 'enemy', nodeId: 'E' });
-  });
-
-  it('does not spend gold it does not have', () => {
-    const world = lineWorld({ E: { hasGoldVein: true } }, { enemy: { productionMult: 1, aiThinkMs: 1000, aggression: 0.5, startGold: BUILDINGS.cost[0] - 1 } });
-    expect(decide(world).filter((c) => c.type !== 'send')).toEqual([]);
   });
 });
 

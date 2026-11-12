@@ -2,10 +2,8 @@
   "id": "c01_l02",
   "chapter": 1,
   "index": 2,
-  "playerStartGold": 20,
   "enemy": {
     "productionMult": 0.7,
-    "startGold": 0,
     "aiThinkMs": 3500,
     "aggression": 0.1,
     "aiStartDelayMs": 15000
@@ -18,7 +16,6 @@
       "size": "large",
       "owner": "player",
       "troops": 10,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -29,7 +26,6 @@
       "size": "medium",
       "owner": "neutral",
       "troops": 5,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -39,7 +35,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 3,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -49,7 +44,6 @@
       "size": "large",
       "owner": "neutral",
       "troops": 9,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -59,7 +53,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 4,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -69,7 +62,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 4,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -79,7 +71,6 @@
       "size": "medium",
       "owner": "enemy",
       "troops": 7,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     }

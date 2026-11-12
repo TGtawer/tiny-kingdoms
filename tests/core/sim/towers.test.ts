@@ -9,9 +9,9 @@ import { eventsOf, freezeEconomy, level, lineWorld, node, placeUnit } from '../h
 const ZONE = BUILDINGS.tower.zone;
 const TICKS_PER_SEC = 1000 / TICK_MS;
 
-/** Line P — N — E (roads 0.4 long) with a tower of `level` on `at`, owned as the line has it. */
-function towerWorld(at: 'P' | 'N' | 'E', lvl: 1 | 2 | 3 = 1): World {
-  return freezeEconomy(lineWorld({ [at]: { troops: 10, building: { type: 'tower', level: lvl } } }));
+/** Line P — N — E (roads 0.4 long) with a tower on `at`, owned as the line has it. */
+function towerWorld(at: 'P' | 'N' | 'E'): World {
+  return freezeEconomy(lineWorld({ [at]: { troops: 10, building: { type: 'tower' } } }));
 }
 
 /** Progress on a road of `length` that puts a unit `dist` from the center of the node it walks to. */
@@ -95,7 +95,7 @@ describe('tower zone (docs/TOWER.md)', () => {
         [
           node('P', 0.1, 0.5, { owner: 'player', troops: 20 }),
           node('A', 0.25, 0.5, { owner: 'player', kind: 'portal', portalPair: 'x' }),
-          node('B', 0.75, 0.5, { owner: 'enemy', kind: 'portal', portalPair: 'x', troops: 5, building: { type: 'tower', level: 3 } }),
+          node('B', 0.75, 0.5, { owner: 'enemy', kind: 'portal', portalPair: 'x', troops: 5, building: { type: 'tower' } }),
           node('E', 0.9, 0.5, { owner: 'enemy', troops: 10 }),
         ],
         [
@@ -119,7 +119,7 @@ describe('tower zone (docs/TOWER.md)', () => {
         level(
           [
             node('P', 0.4, 0.5, { owner: 'player', troops: 10 }),
-            node('T', 0.6, 0.5, { owner: 'enemy', troops: 10, building: { type: 'tower', level: 1 } }),
+            node('T', 0.6, 0.5, { owner: 'enemy', troops: 10, building: { type: 'tower' } }),
           ],
           [['P', 'T']],
         ),
@@ -146,15 +146,16 @@ describe('tower rate (docs/TOWER.md)', () => {
     placeUnit(world, 'player', ['P', 'N'], at(0.05));
     placeUnit(world, 'player', ['P', 'N'], at(0.1));
     expect(fire(world)).toHaveLength(1);
-    world.tick += TICKS_PER_SEC - 1;
+    const reload = TICKS_PER_SEC / BUILDINGS.tower.shotsPerSec;
+    world.tick += reload - 1;
     expect(fire(world)).toHaveLength(0);
     world.tick += 1;
     expect(fire(world)).toHaveLength(1);
   });
 
-  it.each([1, 2, 3] as const)('level %i: shotsPerSec shots per second while the zone is never empty', (lvl) => {
-    const rate = BUILDINGS.tower.shotsPerSec[lvl - 1]!;
-    const world = towerWorld('N', lvl);
+  it('shotsPerSec shots per second while the zone is never empty', () => {
+    const rate = BUILDINGS.tower.shotsPerSec;
+    const world = towerWorld('N');
     let shots = 0;
     for (let t = 0; t < 4 * TICKS_PER_SEC; t++) {
       world.tick = t;
@@ -166,7 +167,7 @@ describe('tower rate (docs/TOWER.md)', () => {
   });
 
   it('at most one shot per tower per tick, even with targets on several roads', () => {
-    const world = towerWorld('N', 3);
+    const world = towerWorld('N');
     placeUnit(world, 'player', ['P', 'N'], at(0.05));
     placeUnit(world, 'enemy', ['E', 'N'], at(0.05));
     expect(fire(world)).toHaveLength(1);
@@ -189,7 +190,7 @@ describe('tower and the node (docs/TOWER.md)', () => {
   });
 
   it('a stream into a tower loses units on the road, the rest fight at the node', () => {
-    const world = towerWorld('N', 3);
+    const world = towerWorld('N');
     world.nodes.P!.troops = 40;
     world.nodes.N!.troops = 3;
     const events: ReturnType<typeof step> = [...step(world, [{ type: 'send', side: 'player', from: 'P', to: 'N' }])];
@@ -204,14 +205,14 @@ describe('tower and the node (docs/TOWER.md)', () => {
   });
 
   it('a captured tower keeps its level and reload and shoots at its former owner', () => {
-    const world = towerWorld('E', 2);
+    const world = towerWorld('E');
     const node = world.nodes.E!;
     placeUnit(world, 'player', ['N', 'E'], at(0.05));
     expect(fire(world)).toHaveLength(1);
     const readyAt = node.towerReadyAtMs;
     node.troops = 0;
     expect(arriveUnit(world, 0, 'player', node).outcome).toBe('captured');
-    expect(node.building).toEqual({ type: 'tower', level: 2 });
+    expect(node.building).toEqual({ type: 'tower' });
     expect(node.towerReadyAtMs).toBe(readyAt);
     // The enemy comes back along the same road: the tower now shoots enemy units, not the player's.
     world.tick = readyAt / TICK_MS;

@@ -2,12 +2,10 @@
   "id": "dev_dragon",
   "chapter": 0,
   "index": 6,
-  "playerStartGold": 20,
   "enemy": {
     "productionMult": 0.7,
     "aiThinkMs": 1000,
-    "aggression": 0.75,
-    "startGold": 20
+    "aggression": 0.75
   },
   "nodes": [
     {
@@ -17,7 +15,6 @@
       "size": "large",
       "owner": "player",
       "troops": 13,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -28,7 +25,6 @@
       "size": "large",
       "owner": "enemy",
       "troops": 23,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -39,7 +35,6 @@
       "size": "medium",
       "owner": "neutral",
       "troops": 5,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -49,7 +44,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 4,
-      "hasGoldVein": true,
       "building": null
     },
     {
@@ -59,7 +53,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 4,
-      "hasGoldVein": true,
       "building": null
     },
     {
@@ -69,7 +62,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 5,
-      "hasGoldVein": true,
       "building": null
     },
     {
@@ -79,7 +71,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 5,
-      "hasGoldVein": true,
       "building": null
     },
     {
@@ -89,7 +80,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 4,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -99,7 +89,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 4,
-      "hasGoldVein": false,
       "building": null
     }
   ],

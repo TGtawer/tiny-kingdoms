@@ -14,12 +14,9 @@ export interface GeneratorParams {
   /** Total nodes, including both bases. */
   nodeCount: number;
   enemy: EnemyParams;
-  playerStartGold: number;
   baseTroops: number;
   /** Neutral garrison range for a small node; medium ×1.5, large ×2. */
   neutralTroops: [number, number];
-  /** Pairs of neutral nodes with a gold vein. */
-  goldVeinPairs: number;
   /** Roads ≈ nodeCount × this. */
   roadDensity?: number;
 }
@@ -107,7 +104,6 @@ function tryGenerate(params: GeneratorParams, rng: Rng): LevelData | null {
     size: 'large',
     owner: 'player',
     troops: params.baseTroops,
-    hasGoldVein: false,
     building: null,
     capital: true,
   };
@@ -127,14 +123,6 @@ function tryGenerate(params: GeneratorParams, rng: Rng): LevelData | null {
     add(n, mirrored(n, `b${k}`));
   }
 
-  // Gold veins on random neutral pairs.
-  const pairIndices = drafts.map((_, i) => i).filter((i) => drafts[i]!.node.id.startsWith('a'));
-  for (let v = 0; v < params.goldVeinPairs && pairIndices.length > 0; v++) {
-    const pick = pairIndices.splice(rng.int(0, pairIndices.length - 1), 1)[0]!;
-    drafts[pick]!.node.hasGoldVein = true;
-    drafts[drafts[pick]!.mirror]!.node.hasGoldVein = true;
-  }
-
   const roads = buildRoads(drafts, Math.round(params.nodeCount * (params.roadDensity ?? GEN.defaultRoadDensity)));
   if (!roads) return null;
 
@@ -142,7 +130,6 @@ function tryGenerate(params: GeneratorParams, rng: Rng): LevelData | null {
     id: params.id,
     chapter: params.chapter,
     index: params.index,
-    playerStartGold: params.playerStartGold,
     enemy: { ...params.enemy },
     nodes: drafts.map((d) => d.node),
     roads,
@@ -158,7 +145,6 @@ function neutral(id: string, x: number, y: number, size: NodeSize, params: Gener
     size,
     owner: 'neutral',
     troops: Math.round(rng.range(min, max) * GEN.sizeTroopMult[size]),
-    hasGoldVein: false,
     building: null,
   };
 }

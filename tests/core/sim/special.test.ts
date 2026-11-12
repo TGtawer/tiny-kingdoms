@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ARMY, NODES, SPECIAL_NODES, TICK_MS } from '../../../src/config/balance';
+import { ARMY, NODES, SPECIAL_NODES, SPELL_POINTS, TICK_MS } from '../../../src/config/balance';
 import { aiStep, createAi } from '../../../src/core/ai/EnemyAI';
 import { validateLevel } from '../../../src/core/level/schema';
 import { raidTarget } from '../../../src/core/sim/bandits';
 import { arriveUnit } from '../../../src/core/sim/combat';
-import { validate } from '../../../src/core/sim/commands';
-import { goldRate, sideGoldRate, templeIncomeMult } from '../../../src/core/sim/economy';
+import { sidePointsRate } from '../../../src/core/sim/economy';
 import { armyPath, PORTAL_LENGTH, routeLength } from '../../../src/core/sim/pathfinding';
 import { previewAttack } from '../../../src/core/sim/preview';
 import { step } from '../../../src/core/sim/tick';
@@ -21,31 +20,6 @@ function arriveMany(world: World, target: string, n: number, owner: Owner = 'pla
 
 const ticksFor = (ms: number): number => Math.round(ms / TICK_MS);
 
-describe('temple', () => {
-  it('produces nothing itself and boosts the owner income by 50% per temple', () => {
-    const world = lineWorld({ N: { owner: 'player', kind: 'temple' } });
-    expect(goldRate(world.nodes.N!, world.sides.player.modifiers)).toBe(0);
-    expect(templeIncomeMult(world, 'player')).toBe(1 + SPECIAL_NODES.temple.goldBonus);
-    expect(sideGoldRate(world, 'player')).toBeCloseTo(NODES.small.goldPerSec * 1.5, 9);
-
-    const before = world.sides.player.gold;
-    const troops = world.nodes.N!.troops;
-    run(world, 10);
-    expect(world.sides.player.gold - before).toBeCloseTo(NODES.small.goldPerSec * 1.5, 6);
-    expect(world.nodes.N!.troops).toBe(troops);
-  });
-
-  it('two temples double the income', () => {
-    const world = lineWorld({ N: { owner: 'player', kind: 'temple' }, E: { owner: 'player', kind: 'temple' } });
-    expect(templeIncomeMult(world, 'player')).toBe(2);
-  });
-
-  it('cannot hold a building', () => {
-    const world = lineWorld({ N: { owner: 'player', kind: 'temple' } });
-    world.sides.player.gold = 999;
-    expect(validate(world, { type: 'build', side: 'player', nodeId: 'N', building: 'barracks' })).toBe('notBuildable');
-  });
-});
 
 describe('fortress', () => {
   it('each defender withstands two attackers', () => {
@@ -78,35 +52,31 @@ describe('fortress', () => {
   });
 });
 
-describe('chest', () => {
-  it('gives gold once to the capturer and turns into a normal small node', () => {
-    const world = lineWorld({ N: { troops: 2, size: 'large', kind: 'chest' } });
-    const gold = world.sides.player.gold;
-    const result = arriveMany(world, 'N', 3);
-    expect(result.captureGold).toBe(SPECIAL_NODES.chest.gold);
-    expect(world.sides.player.gold).toBe(gold + SPECIAL_NODES.chest.gold);
-    expect(world.nodes.N!).toMatchObject({ kind: 'normal', size: 'small', owner: 'player' });
+describe('altar', () => {
+  it('while held, the owner gets spell points faster; it stays an altar after a capture', () => {
+    const world = lineWorld({ N: { troops: 2, kind: 'altar' } });
+    expect(sidePointsRate(world, 'player')).toBe(SPELL_POINTS.perSec);
+    arriveMany(world, 'N', 3);
+    expect(world.nodes.N!).toMatchObject({ kind: 'altar', owner: 'player' });
+    expect(sidePointsRate(world, 'player')).toBe(SPELL_POINTS.perSec * SPECIAL_NODES.altar.pointsMult);
 
-    // Captured again: no second reward.
-    world.nodes.N!.troops = 1;
-    const again = arriveMany(world, 'N', 2, 'enemy');
-    expect(again.captureGold).toBe(0);
+    const before = world.sides.player.points;
+    run(world, 10);
+    expect(world.sides.player.points - before).toBeCloseTo(SPELL_POINTS.perSec * SPECIAL_NODES.altar.pointsMult, 6);
   });
 
-  it('a failed attack gives nothing', () => {
-    const world = lineWorld({ N: { troops: 9, kind: 'chest' } });
-    const gold = world.sides.player.gold;
-    expect(arriveMany(world, 'N', 5).captureGold).toBe(0);
-    expect(world.sides.player.gold).toBe(gold);
-    expect(world.nodes.N!.kind).toBe('chest');
+  it('produces troops like a normal node of its size', () => {
+    const world = lineWorld({ N: { owner: 'player', troops: 0, kind: 'altar' } });
+    run(world, 10);
+    expect(world.nodes.N!.troops).toBeGreaterThan(0);
   });
 
-  it('the AI goes for a nearby chest first', () => {
+  it('the AI goes for a nearby altar first', () => {
     const world = createWorld(
       level(
         [
           node('E', 0.5, 0.5, { owner: 'enemy', troops: 20 }),
-          node('C', 0.35, 0.5, { troops: 3, kind: 'chest' }),
+          node('C', 0.35, 0.5, { troops: 3, kind: 'altar' }),
           node('M', 0.65, 0.5, { troops: 3, size: 'medium' }),
           node('P', 0.1, 0.9, { owner: 'player', troops: 50 }),
         ],
@@ -327,23 +297,21 @@ describe('schema: special nodes', () => {
     );
   it('accepts valid kinds and old levels without kind', () => {
     expect(validateLevel(base()).ok).toBe(true);
-    for (const kind of ['temple', 'fortress', 'chest', 'bandits'] as const) {
+    for (const kind of ['fortress', 'altar', 'bandits'] as const) {
       const l = base();
       l.nodes[1]!.kind = kind;
       expect(validateLevel(l).ok, kind).toBe(true);
     }
   });
 
-  it('rejects owned chests and camps, temples with buildings and unknown kinds', () => {
-    const chest = base();
-    chest.nodes[0]!.kind = 'chest';
-    expect(validateLevel(chest).ok).toBe(false);
-    const temple = base();
-    temple.nodes[1]!.kind = 'temple';
-    temple.nodes[1]!.building = { type: 'tower', level: 1 };
-    expect(validateLevel(temple).ok).toBe(false);
-    const bad = base() as unknown as { nodes: Array<Record<string, unknown>> };
-    bad.nodes[1]!.kind = 'castle';
-    expect(validateLevel(bad).ok).toBe(false);
+  it('rejects owned camps and unknown kinds (the temple and the chest are gone)', () => {
+    const camp = base();
+    camp.nodes[0]!.kind = 'bandits';
+    expect(validateLevel(camp).ok).toBe(false);
+    for (const kind of ['castle', 'temple', 'chest']) {
+      const bad = base() as unknown as { nodes: Array<Record<string, unknown>> };
+      bad.nodes[1]!.kind = kind;
+      expect(validateLevel(bad).ok, kind).toBe(false);
+    }
   });
 });

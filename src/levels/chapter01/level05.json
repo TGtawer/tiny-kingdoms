@@ -2,10 +2,8 @@
   "id": "c01_l05",
   "chapter": 1,
   "index": 5,
-  "playerStartGold": 30,
   "enemy": {
     "productionMult": 0.7,
-    "startGold": 20,
     "leader": "baron",
     "aiStartDelayMs": 18000
   },
@@ -17,8 +15,7 @@
       "y": 0.5,
       "size": "large",
       "owner": "player",
-      "troops": 10,
-      "hasGoldVein": false,
+      "troops": 13,
       "building": null,
       "capital": true
     },
@@ -28,9 +25,10 @@
       "y": 0.111,
       "size": "small",
       "owner": "neutral",
-      "troops": 4,
-      "hasGoldVein": false,
-      "building": null
+      "troops": 6,
+      "building": {
+        "type": "barracks"
+      }
     },
     {
       "id": "p2",
@@ -39,7 +37,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 4,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -49,8 +46,9 @@
       "size": "medium",
       "owner": "neutral",
       "troops": 4,
-      "hasGoldVein": false,
-      "building": null
+      "building": {
+        "type": "tower"
+      }
     },
     {
       "id": "q1",
@@ -58,9 +56,10 @@
       "y": 0.111,
       "size": "small",
       "owner": "neutral",
-      "troops": 4,
-      "hasGoldVein": false,
-      "building": null
+      "troops": 6,
+      "building": {
+        "type": "barracks"
+      }
     },
     {
       "id": "e2",
@@ -69,7 +68,6 @@
       "size": "medium",
       "owner": "neutral",
       "troops": 8,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -78,8 +76,7 @@
       "y": 0.5,
       "size": "large",
       "owner": "enemy",
-      "troops": 20,
-      "hasGoldVein": false,
+      "troops": 16,
       "building": null,
       "capital": true
     }

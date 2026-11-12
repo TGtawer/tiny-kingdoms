@@ -14,16 +14,16 @@ src/
     game.ts               # размеры, цвета, константы рендера
   core/                   # чистая логика, без Phaser
     sim/
-      World.ts            # состояние боя: узлы, дороги, потоки, юниты, золото, кулдауны
+      World.ts            # состояние боя: узлы, дороги, потоки, юниты, очки приёма, кулдауны
       tick.ts             # шаг симуляции (fixed timestep)
-      commands.ts         # SendArmy (создаёт поток), Build, Upgrade, CastSpell
+      commands.ts         # SendArmy (создаёт поток), CastSpell (тратит очки приёма); строить нельзя (GDD §3.4)
       stream.ts           # выпуск юнитов из узлов, отмена потока при атаке/повторном свайпе
       units.ts            # движение юнитов, полосы дорог (lanes), переходы между отрезками
       clash.ts            # касания юнитов разных сторон на дорогах (1:1)
       combat.ts           # приход юнита в узел: 1:1 с защитником, захват; окно атаки
       towers.ts           # выстрелы башен по юнитам на дорогах узла, в зоне (docs/TOWER.md)
-      economy.ts          # производство войск и золота
-      capture.ts          # смена владельца, понижение постройки
+      economy.ts          # производство войск и очков приёма (алтарь)
+      capture.ts          # смена владельца, постройка переходит целиком
       pathfinding.ts      # кратчайший путь по графу дорог (и порталам), узел-преграда
       preview.ts          # превью исхода атаки для UI
       bandits.ts          # набеги лагерей разбойников
@@ -45,7 +45,7 @@ src/
       rewards.ts          # награды за победу/поражение
       stars.ts            # звёзды за уровень
       spellbook.ts        # открытые приёмы (выдаются по сюжету) и активный
-      unlocks.ts          # какие постройки и экраны открыты (обучение)
+      unlocks.ts          # какие экраны открыты («Прокачка»)
       onboarding.ts       # тур «Прокачки» после уровня 6
       tips.ts             # совет на экране поражения
       settings.ts         # громкость (clampVolume) и язык (выбор игрока главнее платформы)
@@ -54,7 +54,7 @@ src/
     audio/
       playlist.ts         # какой трек/джингл где играет (ротация боевых, запасные варианты)
     save/
-      SaveData.ts         # схема сохранения + версия + миграции (v10: громкости и язык в settings)
+      SaveData.ts         # схема сохранения + версия + миграции (v11: без бонуса «Доход золота» — кристаллы возвращены, без learned)
   dev/
     profiler.ts           # замер рендера боя (?profile, только dev-сервер; npm run profile, docs/PERF.md)
     perfFlags.ts          # ?perf=nostars,nofly,notip,nojingle,win,lose,pause — экран результата (PF-7), только dev
@@ -70,7 +70,7 @@ src/
     settings.ts           # применить и сохранить настройку в одном месте (setLang, settingsModel для панели)
     ChapterMapScene.ts
     BattleScene.ts        # рендер World + ввод
-    BattleHUD.ts          # золото, кнопки приёмов, пауза
+    BattleHUD.ts          # кнопки приёмов (заполнение очками, «Приём готов!»), пауза
     ResultScene.ts        # победа/поражение, удвоение награды
     UpgradesScene.ts
     ShopScene.ts
@@ -78,12 +78,11 @@ src/
     NodeView.ts           # отрисовка узла кодом (Graphics); тело и дуга вместимости запекаются в текстуры узла (docs/PERF.md PF-5, PF-3); показ через фильтр частоты (displayFilter.ts, PLAYTEST-1 F-2)
     UnitsView.ts          # все юниты одним батчем: пул изображений из одной запечённой текстуры
     RoadView.ts
-    BuildMenu.ts          # меню построек; закрытые — тёмные с замком
     TutorialView.ts       # палец, подсветка, подсказка в бою
     introCard.ts          # карточка перед боем: лидер (выключена), злой маг (PLAYTEST-1 F-8)
     SettingsPanel.ts      # панель настроек (звук, музыка, громкость, язык): меню и пауза боя
     displayFilter.ts      # что показывает узел: число и цвет не чаще refreshMs (PLAYTEST-1 F-2)
-    goldFill.ts           # заливка кнопки золотом по скруглённой грани (BUILD-BUTTON BB-5)
+    goldFill.ts           # заливка кнопки приёма по мере накопления очков (вид из BUILD-BUTTON BB-5)
     roundedPolygon.ts     # многоугольник со скруглёнными углами: треугольник «Играть» в меню
     BakedLayer.ts         # неизменные Graphics (луг, дороги) запечены в одну текстуру через canvas 2D (docs/PERF.md PF-G)
     BakedGraphics.ts      # Graphics → текстура ×2 → Image (тело узла и дуга вместимости, docs/PERF.md PF-5, PF-3)
@@ -111,7 +110,7 @@ tests/
 ## Симуляция
 - Fixed timestep: 10 тиков/сек (`TICK_MS = 100`). Рендер интерполирует движение армий.
 - `World` — простые сериализуемые объекты (без классов с методами внутри состояния), чтобы легко копировать и сравнивать в тестах.
-- Ввод игрока и ИИ → очередь `Command` → применяется в начале тика. Невалидные команды (нет войск, не хватает золота, кулдаун) отклоняются функцией `validate`.
+- Ввод игрока и ИИ → очередь `Command` → применяется в начале тика. Невалидные команды (нет войск, не хватает очков приёма, кулдаун) отклоняются функцией `validate`.
 - Случайность — только через seeded RNG в `World`.
 - Пауза: симуляция не тикает; при рекламе и скрытии вкладки — автоматическая пауза.
 
@@ -151,7 +150,7 @@ tests/
 ### Основные типы (ориентир)
 ```ts
 type Owner = 'player' | 'enemy' | 'neutral';
-type BuildingType = 'mine' | 'barracks' | 'tower';
+type BuildingType = 'barracks' | 'tower';
 type NodeSize = 'small' | 'medium' | 'large';
 
 interface NodeState {
@@ -160,8 +159,7 @@ interface NodeState {
   size: NodeSize;
   owner: Owner;
   troops: number;                // дробное значение внутри, показываем floor
-  hasGoldVein: boolean;
-  building: { type: BuildingType; level: 1 | 2 | 3 } | null;
+  building: { type: BuildingType } | null;   // стоит с начала уровня, один уровень
 }
 
 // The rest of a route from one node: path[0] is the node a unit leaves, the last node is the target.
@@ -200,7 +198,7 @@ interface UnitState {
 // The renderer maps [startP, endP] to the visible part of the road between the drawn circles.
 
 interface SideState {
-  gold: number;
+  points: number;                // очки приёма (GDD §3.7), золота нет
   spellCooldowns: Record<SpellId, number>;
   modifiers: SideModifiers;      // из мета-прокачки (игрок) или параметров уровня (враг); unitStrengthMult удалён
 }
@@ -211,10 +209,9 @@ interface SideState {
 interface LevelData {
   id: string;                    // "c01_l01"
   chapter: number; index: number;
-  nodes: Array<Pick<NodeState,'id'|'x'|'y'|'size'|'owner'|'troops'|'hasGoldVein'|'building'>>;
+  nodes: Array<Pick<NodeState,'id'|'x'|'y'|'size'|'owner'|'troops'|'building'>>;
   roads: Array<[string, string]>;
-  enemy: { productionMult: number; aiThinkMs: number; aggression: number; startGold: number };
-  playerStartGold: number;
+  enemy: { productionMult: number; aiThinkMs: number; aggression: number };
   special?: { type: string; params: Record<string, unknown> }; // для 10-х уровней, TBD
   tutorial?: string;             // id сценария обучения
 }
@@ -231,7 +228,7 @@ interface LevelData {
 
 ## Тесты (Vitest)
 Покрываем `src/core`:
-- производство войск и золота, вместимость, влияние казарм;
+- производство войск и очков приёма (алтарь), вместимость, влияние казарм;
 - приход юнита в узел: выстрел башни (темп, один выстрел в запасе), 1:1, крепость, захват, переход постройки к новому владельцу без изменений (F-3);
 - отправка 75% (свайп; 50% — только внутренний режим ИИ `pull`), в узле остаётся хотя бы 1, запрет при 1 юните и из атакованного узла; маршрут только через свои узлы;
 - поток: темп выхода, ровный шаг в колонне, число узла уменьшается по мере выхода, повторный свайп отменяет остаток, отмена при атаке без продолжения, обрыв при захвате источника;

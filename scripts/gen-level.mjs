@@ -11,7 +11,6 @@ const { values } = parseArgs({
     id: { type: 'string', default: 'draft' },
     chapter: { type: 'string', default: '1' },
     index: { type: 'string', default: '1' },
-    veins: { type: 'string', default: '1' },
     aggression: { type: 'string', default: '0.3' },
     think: { type: 'string', default: '2000' },
     production: { type: 'string', default: '0.7' },
@@ -31,12 +30,9 @@ try {
       productionMult: Number(values.production),
       aiThinkMs: Number(values.think),
       aggression: Number(values.aggression),
-      startGold: 20,
     },
-    playerStartGold: 20,
     baseTroops: 20,
     neutralTroops: [4, 9],
-    goldVeinPairs: Number(values.veins),
   });
   console.log(JSON.stringify(level, null, 2));
 } finally {

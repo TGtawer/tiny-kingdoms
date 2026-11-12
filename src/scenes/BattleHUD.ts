@@ -1,18 +1,20 @@
 import * as Phaser from 'phaser';
 import { SPELLS, type LeaderId, type SpellId } from '../config/balance';
-import { COLORS, HUD, LEADER_CARD, RESULT_PANEL } from '../config/game';
+import { COLORS, HUD, LEADER_CARD, RESULT_PANEL, SPELL_BUTTON } from '../config/game';
 import type { UiAnchor } from '../core/tutorial/tutorial';
-import { sideGoldRate } from '../core/sim/economy';
 import { spellCooldownMs } from '../core/sim/spells';
 import type { Side, World } from '../core/sim/World';
 import { t } from '../i18n/i18n';
 import { BakedGraphics } from '../view/BakedGraphics';
 import { Button } from '../view/Button';
-import { drawCoin, drawCrystal, drawLeader, drawPause, drawSpell, drawStar } from '../view/icons';
+import { toast } from '../view/effects';
+import { drawGoldFill } from '../view/goldFill';
+import { drawCrystal, drawLeader, drawPause, drawSpell, drawStar } from '../view/icons';
 import { drawHintPlaque } from '../view/hintPlaque';
 import { showIntroCard } from '../view/introCard';
 import { px, textStyle } from '../view/layout';
 import { perfFlag } from '../dev/perfFlags';
+import { playSfx } from '../view/sound';
 
 export interface HudCallbacks {
   onPause(): void;
@@ -26,11 +28,19 @@ interface SpellButton {
   button: Button;
   cooldown: Phaser.GameObjects.Graphics;
   seconds: Phaser.GameObjects.Text;
+  /** "points / cost" while the points are short. */
+  points: Phaser.GameObjects.Text;
   armedRing: Phaser.GameObjects.Graphics;
   shownSeconds: number;
+  /** Whole points shown on the fill (-1: enough points, the normal face; null: nothing drawn yet). */
+  shownPoints: number | null;
+  fillShare: number;
+  /** Points and cooldown both allow a cast (null: not known yet, so the first frame does not announce). */
+  ready: boolean | null;
+  pop: Phaser.Tweens.Tween | null;
 }
 
-/** In-battle overlay: gold, pause button, spell buttons, pause and result panels. */
+/** In-battle overlay: pause button, spell buttons, pause and result panels. */
 /** Victory star row: which of the three conditions were met, and their captions. */
 /** An on/off setting shown as a button label. */
 export interface StarRow {
@@ -42,11 +52,6 @@ export class BattleHUD {
   private readonly scene: Phaser.Scene;
   private readonly root: Phaser.GameObjects.Container;
   private readonly topBar: Phaser.GameObjects.Graphics;
-  private readonly coin: Phaser.GameObjects.Graphics;
-  private readonly goldText: Phaser.GameObjects.Text;
-  /** "+N/s" next to the gold counter. */
-  private readonly rateText: Phaser.GameObjects.Text;
-  private shownRate = -1;
   private readonly title: Phaser.GameObjects.Text;
   private readonly pauseButton: Button;
   private readonly speedButton: Button;
@@ -61,18 +66,12 @@ export class BattleHUD {
   private readonly goalPlaque: Phaser.GameObjects.Graphics;
   private readonly spells: SpellButton[] = [];
   private overlay: Phaser.GameObjects.Container | null = null;
-  private shownGold = -1;
-  /** Gold counter hidden until the player can spend gold (TUTORIAL.md T-3). */
-  private goldVisible = true;
 
   constructor(scene: Phaser.Scene, title: string, spells: readonly SpellId[], callbacks: HudCallbacks) {
     this.scene = scene;
     this.root = scene.add.container(0, 0).setDepth(100);
 
     this.topBar = scene.add.graphics();
-    this.coin = scene.add.graphics();
-    this.goldText = scene.add.text(0, 0, '0', textStyle(24)).setOrigin(0, 0.5).setStroke('#1f2937', px(5));
-    this.rateText = scene.add.text(0, 0, '', textStyle(15, COLORS.gold)).setOrigin(0, 0.5).setStroke('#1f2937', px(4));
     this.title = scene.add.text(0, 0, title, textStyle(20)).setOrigin(0.5).setStroke('#1f2937', px(5));
 
     const pauseSize = px(HUD.pauseButton);
@@ -94,9 +93,6 @@ export class BattleHUD {
     this.goalText = scene.add.text(0, 0, '', textStyle(15, COLORS.textDark)).setOrigin(0.5).setVisible(false);
     this.root.add([
       this.topBar,
-      this.coin,
-      this.goldText,
-      this.rateText,
       this.title,
       this.leaderIcon,
       this.goalPlaque,
@@ -118,16 +114,24 @@ export class BattleHUD {
       });
       const icon = scene.add.graphics();
       drawSpell(icon, spell, 0, -size * 0.1, size * 0.5);
-      const costCoin = scene.add.graphics();
-      drawCoin(costCoin, -size * 0.14, size * 0.28, px(12));
-      const cost = scene.add
-        .text(-size * 0.04, size * 0.28, String(SPELLS[spell].cost), textStyle(13, COLORS.textDark))
-        .setOrigin(0, 0.5);
+      const points = scene.add.text(0, size * 0.3, '', textStyle(12, SPELL_BUTTON.fill.text)).setOrigin(0.5);
       const cooldown = scene.add.graphics();
       const seconds = scene.add.text(0, 0, '', textStyle(22)).setOrigin(0.5).setStroke('#1f2937', px(5));
-      button.add([icon, costCoin, cost, cooldown, seconds]);
+      button.add([icon, points, cooldown, seconds]);
       this.root.add([armedRing, button]);
-      this.spells.push({ spell, button, cooldown, seconds, armedRing, shownSeconds: -1 });
+      this.spells.push({
+        spell,
+        button,
+        cooldown,
+        seconds,
+        points,
+        armedRing,
+        shownSeconds: -1,
+        shownPoints: null,
+        fillShare: 0,
+        ready: null,
+        pop: null,
+      });
     }
 
     this.layout();
@@ -178,18 +182,6 @@ export class BattleHUD {
     });
   }
 
-  get isGoldVisible(): boolean {
-    return this.goldVisible;
-  }
-
-  /** Shows or hides the gold counter and income; the title takes the freed space. */
-  setGoldVisible(visible: boolean): void {
-    this.goldVisible = visible;
-    this.coin.setVisible(visible);
-    this.goldText.setVisible(visible);
-    this.rateText.setVisible(visible);
-    this.placeTitle();
-  }
 
   get hasSpellBar(): boolean {
     return this.spells.length > 0;
@@ -218,13 +210,6 @@ export class BattleHUD {
     }
   }
 
-  /** Hides the spell buttons while another panel (the build menu) takes the bottom bar. */
-  setSpellBarVisible(visible: boolean): void {
-    for (const s of this.spells) {
-      s.button.setVisible(visible);
-      s.armedRing.setVisible(visible);
-    }
-  }
 
   layout(): void {
     const w = this.scene.scale.width;
@@ -234,9 +219,6 @@ export class BattleHUD {
     this.topBar.clear();
     this.topBar.fillStyle(COLORS.outline, 0.28).fillRect(0, 0, w, barH);
 
-    drawCoinAt(this.coin, px(16) + px(14), barH / 2, px(28));
-    this.goldText.setPosition(px(16) + px(34), barH / 2);
-    this.placeRate();
     this.goalText.setPosition(w / 2, barH + px(HUD.goalBar) / 2);
     this.drawGoalPlaque();
     this.pauseButton.setPosition(w - px(12) - this.pauseButton.buttonWidth / 2, barH / 2);
@@ -262,34 +244,20 @@ export class BattleHUD {
     }
   }
 
-  update(world: World, side: Side, armed: SpellId | null): void {
+  /** `time`: scene time, for the glow of a ready spell. */
+  update(world: World, side: Side, armed: SpellId | null, time = 0): void {
     const state = world.sides[side];
-    const gold = Math.floor(state.gold);
-    if (gold !== this.shownGold) {
-      this.shownGold = gold;
-      this.goldText.setText(String(gold));
-      this.placeRate();
-    }
-
-    // Rounded to 0.1 so the label only changes when the income really changes.
-    const rate = Math.round(sideGoldRate(world, side) * 10) / 10;
-    if (rate !== this.shownRate) {
-      const grew = this.shownRate >= 0 && rate > this.shownRate;
-      this.shownRate = rate;
-      this.rateText.setText(t('hud.goldRate', { rate: rate.toFixed(1) }));
-      this.placeTitle();
-      if (grew) {
-        this.scene.tweens.killTweensOf(this.rateText);
-        this.rateText.setScale(1.4);
-        this.scene.tweens.add({ targets: this.rateText, scale: 1, duration: 350, ease: 'Back.Out' });
-      }
-    }
-
     for (const s of this.spells) {
       const remaining = state.spellCooldowns[s.spell];
       const total = spellCooldownMs(s.spell, state.modifiers);
       const size = px(HUD.spellButton);
-      s.button.setEnabled(remaining <= 0 && state.gold >= SPELLS[s.spell].cost);
+      const cost = SPELLS[s.spell].cost;
+      const enough = state.points >= cost;
+      const ready = remaining <= 0 && enough;
+      s.button.setEnabled(ready);
+      this.showPoints(s, enough ? -1 : Math.floor(state.points), cost);
+      if (ready && s.ready === false) this.announceReady(s);
+      s.ready = ready;
 
       const secs = Math.ceil(remaining / 1000);
       if (secs !== s.shownSeconds) {
@@ -308,8 +276,60 @@ export class BattleHUD {
       if (armed === s.spell) {
         const color = s.spell === 'fireball' ? COLORS.fireball : COLORS.reinforcement;
         s.armedRing.lineStyle(px(4), color, 1).strokeRoundedRect(-size / 2 - px(6), -size / 2 - px(4), size + px(12), size + px(12), px(20));
+      } else if (ready) {
+        // A ready spell glows until it is used (GDD 3.8).
+        const G = SPELL_BUTTON.glow;
+        const pulse = 0.5 + 0.5 * Math.sin((time / G.periodMs) * Math.PI * 2);
+        const gap = px(G.gap);
+        s.armedRing
+          .lineStyle(px(G.width), COLORS.gold, 0.35 + 0.65 * pulse)
+          .strokeRoundedRect(-size / 2 - gap, -size / 2 - gap, size + 2 * gap, size + 2 * gap, px(20));
       }
     }
+  }
+
+  /**
+   * The points fill and its "points / cost" label (`whole` −1: enough points, the normal face). Redrawn only when the
+   * whole number changes.
+   */
+  private showPoints(s: SpellButton, whole: number, cost: number): void {
+    if (whole === s.shownPoints) return;
+    s.shownPoints = whole;
+    if (whole < 0) {
+      s.points.setText('');
+      s.button.setFace(null);
+      return;
+    }
+    const F = SPELL_BUTTON.fill;
+    s.fillShare = Math.max(0, whole / cost);
+    s.points.setText(t('hud.spellPoints', { points: whole, cost }));
+    s.button.setFace({ color: F.face, shine: false, decor: (g, left, top, w, h, r) => drawGoldFill(g, left, top, w, h, r, s.fillShare, F) });
+  }
+
+  /** The spell just got ready: the button pops, a label says so and a short sound plays (GDD 3.8). */
+  private announceReady(s: SpellButton): void {
+    const R = SPELL_BUTTON.ready;
+    const button = s.button;
+    s.pop?.stop();
+    s.pop = this.scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: R.popMs,
+      onUpdate: (tween) => {
+        const v = tween.getValue() ?? 1;
+        const k = v < R.peakAt ? v / R.peakAt : (1 - v) / (1 - R.peakAt);
+        button.setScale(1 + (R.popScale - 1) * Math.sin((k * Math.PI) / 2));
+      },
+      onComplete: () => {
+        button.setScale(1);
+        s.pop = null;
+      },
+      onStop: () => {
+        button.setScale(1);
+      },
+    });
+    toast(this.scene, button.x, button.y - px(HUD.spellButton) / 2 - px(12), t('hud.spellReady'));
+    playSfx('ready');
   }
 
   /** Pause panel with the sound and music on/off toggles (a toggle redraws the panel in place). */
@@ -339,20 +359,16 @@ export class BattleHUD {
     this.showPanel(title, buttons, { celebrate: won, crystals, totalCrystals, primary: won, ...extras });
   }
 
-  private placeRate(): void {
-    this.rateText.setPosition(this.goldText.x + this.goldText.width + px(8), px(HUD.topBar) / 2 + px(2));
-    this.placeTitle();
-  }
 
   /**
-   * Title and leader portrait share the free space between the gold block and the speed button
+   * Title and leader portrait share the free space between the left edge and the speed button
    * (reserved even while hidden, so nothing jumps when it appears). Centered when it fits;
    * on narrow screens the title shrinks and is dropped if it would get too small, the portrait stays.
    */
   private placeTitle(): void {
     const barH = px(HUD.topBar);
     const gap = px(HUD.topBarGap);
-    const left = this.goldVisible ? this.rateText.x + this.rateText.width + gap : px(16);
+    const left = px(16);
     const right = this.speedButton.x - this.speedButton.buttonWidth / 2 - gap;
     const portrait = this.leader ? px(LEADER_CARD.hudPortrait) : 0;
     const portraitW = portrait > 0 ? portrait + gap : 0;
@@ -374,8 +390,7 @@ export class BattleHUD {
   /** Screen position of a HUD element for tutorial highlights; null while it is hidden. */
   anchor(anchor: UiAnchor): { x: number; y: number } | null {
     switch (anchor) {
-      case 'gold':
-        return this.goldVisible ? { x: this.coin.x + px(16) + px(14), y: px(HUD.topBar) / 2 } : null;
+
       case 'spell': {
         const button = this.spells[0]?.button;
         return button?.visible ? { x: button.x, y: button.y } : null;
@@ -657,7 +672,4 @@ export class BattleHUD {
   }
 }
 
-function drawCoinAt(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number): void {
-  g.clear();
-  drawCoin(g, x, y, size);
-}
+

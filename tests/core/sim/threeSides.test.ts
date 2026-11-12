@@ -9,7 +9,7 @@ import { createWorld } from '../../../src/core/sim/World';
 import { level, node } from '../helpers';
 
 // Chapter-1-like enemies (production 0.7), so the three-way fight resolves.
-const enemy2 = { productionMult: 0.7, aiThinkMs: 1500, aggression: 0.6, startGold: 0 };
+const enemy2 = { productionMult: 0.7, aiThinkMs: 1500, aggression: 0.6 };
 
 /**
  * Triangle: player P at the bottom left, enemy E at the right, enemy2 G at the top left,
@@ -63,7 +63,7 @@ describe('three sides', () => {
 
   it('fireball can hit either enemy', () => {
     const world = createWorld(threeSideLevel(), { player: { unlockedSpells: ['fireball'] } });
-    world.sides.player.gold = 999;
+    world.sides.player.points = 999;
     expect(validate(world, { type: 'cast', side: 'player', spell: 'fireball', nodeId: 'G' })).toBeNull();
     expect(validate(world, { type: 'cast', side: 'player', spell: 'fireball', nodeId: 'E' })).toBeNull();
     expect(validate(world, { type: 'cast', side: 'player', spell: 'fireball', nodeId: 'A' })).toBe('invalidTarget');
