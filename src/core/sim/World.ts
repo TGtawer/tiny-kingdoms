@@ -1,4 +1,15 @@
-import { ARMY, SPECIAL_NODES, SPELL_IDS, STREAM, TICK_MS, type BuildingType, type NodeKind, type NodeSize, type SpellId } from '../../config/balance';
+import {
+  ARMY,
+  SPECIAL_NODES,
+  SPELL_IDS,
+  SPELL_POINTS,
+  STREAM,
+  TICK_MS,
+  type BuildingType,
+  type NodeKind,
+  type NodeSize,
+  type SpellId,
+} from '../../config/balance';
 import type { LevelData } from '../level/schema';
 import type { Goal } from './victory';
 import { createCitadel, type CitadelState } from './specials/citadel';
@@ -19,11 +30,9 @@ export const ENEMY_SIDES: readonly Side[] = ['enemy', 'enemy2'];
 export function isRival(side: Side, owner: Owner): boolean {
   return owner !== 'neutral' && owner !== side;
 }
-export type BuildingLevel = 1 | 2 | 3;
-
+/** A building on a node (GDD 3.4): placed by the level, one level, passes intact on capture. */
 export interface Building {
   type: BuildingType;
-  level: BuildingLevel;
 }
 
 export interface NodeState {
@@ -35,7 +44,6 @@ export interface NodeState {
   owner: Owner;
   /** Fractional internally; UI shows floor. */
   troops: number;
-  hasGoldVein: boolean;
   building: Building | null;
   kind: NodeKind;
   /** Portal pair id (portals only). */
@@ -136,12 +144,12 @@ export interface SpellModifiers {
 /** Bonuses from meta progression (player) or level params (enemy). */
 export interface SideModifiers {
   troopProductionMult: number;
-  goldIncomeMult: number;
   spells: SpellModifiers;
 }
 
 export interface SideState {
-  gold: number;
+  /** Spell points (GDD 3.7): a cast spends its spell's cost. Fractional internally. */
+  points: number;
   unlockedSpells: SpellId[];
   /** Remaining cooldown in ms (integers, so ticks count down exactly). */
   spellCooldowns: Record<SpellId, number>;
@@ -184,7 +192,7 @@ export interface World {
 export function defaultModifiers(): SideModifiers {
   return {
     troopProductionMult: 1,
-    goldIncomeMult: 1,
+
     spells: {
       fireball: { killShareBonus: 0, cooldownReductionSec: 0 },
       reinforcement: { extraTroops: 0, cooldownReductionSec: 0 },
@@ -222,8 +230,7 @@ export function createWorld(level: LevelData, options: WorldOptions = {}): World
       size: n.size,
       owner: n.owner,
       troops: n.troops + (n.owner === 'player' ? startArmyBonus : 0),
-      hasGoldVein: n.hasGoldVein,
-      building: n.building ? { ...n.building } : null,
+      building: n.building ? { type: n.building.type } : null,
       kind: n.kind ?? 'normal',
       portalPair: n.portalPair ?? null,
       raidTick: n.kind === 'bandits' ? Math.round(SPECIAL_NODES.bandits.raidEveryMs / TICK_MS) : null,
@@ -242,7 +249,7 @@ export function createWorld(level: LevelData, options: WorldOptions = {}): World
     const modifiers = defaultModifiers();
     modifiers.troopProductionMult = params?.productionMult ?? 1;
     // TODO(design): GDD does not say whether the enemy AI uses spells; it has none for now.
-    return { gold: params?.startGold ?? 0, unlockedSpells: [], spellCooldowns: zeroCooldowns(), modifiers };
+    return { points: SPELL_POINTS.start, unlockedSpells: [], spellCooldowns: zeroCooldowns(), modifiers };
   };
 
   const roads = level.roads.map(([a, b]) => [a, b] as [string, string]);
@@ -264,7 +271,7 @@ export function createWorld(level: LevelData, options: WorldOptions = {}): World
     incoming,
     sides: {
       player: {
-        gold: level.playerStartGold,
+        points: SPELL_POINTS.start,
         unlockedSpells: [...(player.unlockedSpells ?? [])],
         spellCooldowns: zeroCooldowns(),
         modifiers: structuredClone(player.modifiers ?? defaultModifiers()),
@@ -347,11 +354,6 @@ export function setLaneEnds(lane: Lane, nodes: Record<string, NodeState>): void 
   } else {
     lane.startP = lane.endP = (start + end) / 2;
   }
-}
-
-/** A node changed size (a captured chest): moves the ends of the lanes touching it. */
-export function refreshLaneEnds(world: World, nodeId: string): void {
-  for (const lane of world.lanes) if (lane.from === nodeId || lane.to === nodeId) setLaneEnds(lane, world.nodes);
 }
 
 /**

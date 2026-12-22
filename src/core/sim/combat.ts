@@ -1,7 +1,7 @@
-import { BUILDINGS, ECONOMY, SPECIAL_NODES, STREAM } from '../../config/balance';
+import { BUILDINGS, SPELL_POINTS, STREAM } from '../../config/balance';
 import { captureNode } from './capture';
 import { dropForeignStreams } from './stream';
-import { defenseMult, nowMs, refreshLaneEnds, type NodeState, type Owner, type World } from './World';
+import { defenseMult, nowMs, type NodeState, type Owner, type World } from './World';
 
 /** Below this, a remainder counts as zero (guards against float noise). */
 const EPSILON = 1e-9;
@@ -15,15 +15,13 @@ export interface ArrivalResult {
   /** The node the unit came from (the start of its last road), for effects. */
   fromId: string;
   outcome: ArrivalOutcome;
-  /** Gold the capturer got from a chest (0 otherwise). */
-  /** Gold the capture gave the capturer: a chest's gold, or ECONOMY.neutralCaptureGold for a neutral node. */
-  captureGold: number;
+  /** Spell points the capture gave the capturer: SPELL_POINTS.neutralCapture for a neutral node, else 0. */
+  capturePoints: number;
 }
 
 /** Tower shots per second of the node (0 without a tower). */
 export function towerRate(node: NodeState): number {
-  if (node.building?.type !== 'tower') return 0;
-  return BUILDINGS.tower.shotsPerSec[node.building.level - 1]!;
+  return node.building?.type === 'tower' ? BUILDINGS.tower.shotsPerSec : 0;
 }
 
 /**
@@ -64,7 +62,7 @@ export function markAttacked(world: World, node: NodeState): void {
  * before the node (towers.ts, docs/TOWER.md).
  */
 export function arriveUnit(world: World, unitId: number, owner: Owner, node: NodeState, fromId = node.id): ArrivalResult {
-  const base = { unitId, owner, nodeId: node.id, fromId, captureGold: 0 };
+  const base = { unitId, owner, nodeId: node.id, fromId, capturePoints: 0 };
 
   if (node.owner === owner) {
     node.troops += 1;
@@ -81,17 +79,13 @@ export function arriveUnit(world: World, unitId: number, owner: Owner, node: Nod
     return { ...base, outcome: 'repelled' };
   }
 
-  // A chest gives its gold (as before), any other neutral node ECONOMY.neutralCaptureGold; a node taken from another
-  // side gives nothing. Bandits taking a node get nothing either.
-  const gold =
-    owner === 'neutral' ? 0 : node.kind === 'chest' ? SPECIAL_NODES.chest.gold : node.owner === 'neutral' ? ECONOMY.neutralCaptureGold : 0;
-  const size = node.size;
+  // A neutral node gives spell points (GDD 3.7); a node taken from another side gives nothing, so a ping-pong over a
+  // node can't be farmed. Bandits taking a node get nothing either.
+  const points = owner !== 'neutral' && node.owner === 'neutral' ? SPELL_POINTS.neutralCapture : 0;
   captureNode(node, owner, 1);
   dropForeignStreams(world, node.id);
-  // A chest becomes a small node: units now appear and arrive closer to its center.
-  if (node.size !== size) refreshLaneEnds(world, node.id);
   // The capturer's node is not under its own attack.
   node.attackedUntilMs = 0;
-  if (gold > 0 && owner !== 'neutral') world.sides[owner].gold += gold;
-  return { ...base, outcome: 'captured', captureGold: gold };
+  if (points > 0 && owner !== 'neutral') world.sides[owner].points += points;
+  return { ...base, outcome: 'captured', capturePoints: points };
 }

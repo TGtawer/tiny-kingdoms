@@ -2,10 +2,8 @@
   "id": "c01_l08",
   "chapter": 1,
   "index": 8,
-  "playerStartGold": 20,
   "enemy": {
     "productionMult": 0.7,
-    "startGold": 50,
     "leader": "baron"
   },
   "tutorial": "c01_l08",
@@ -17,7 +15,6 @@
       "size": "large",
       "owner": "player",
       "troops": 13,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -27,8 +24,7 @@
       "y": 0.426,
       "size": "large",
       "owner": "enemy",
-      "troops": 42,
-      "hasGoldVein": false,
+      "troops": 30,
       "building": null,
       "capital": true
     },
@@ -38,9 +34,10 @@
       "y": 0.608,
       "size": "medium",
       "owner": "neutral",
-      "troops": 8,
-      "hasGoldVein": false,
-      "building": null
+      "troops": 12,
+      "building": {
+        "type": "barracks"
+      }
     },
     {
       "id": "b1",
@@ -48,9 +45,10 @@
       "y": 0.392,
       "size": "medium",
       "owner": "neutral",
-      "troops": 8,
-      "hasGoldVein": false,
-      "building": null
+      "troops": 12,
+      "building": {
+        "type": "barracks"
+      }
     },
     {
       "id": "a2",
@@ -58,9 +56,10 @@
       "y": 0.289,
       "size": "small",
       "owner": "neutral",
-      "troops": 5,
-      "hasGoldVein": false,
-      "building": null
+      "troops": 8,
+      "building": {
+        "type": "tower"
+      }
     },
     {
       "id": "b2",
@@ -68,9 +67,10 @@
       "y": 0.711,
       "size": "small",
       "owner": "neutral",
-      "troops": 5,
-      "hasGoldVein": false,
-      "building": null
+      "troops": 8,
+      "building": {
+        "type": "tower"
+      }
     },
     {
       "id": "a3",
@@ -79,9 +79,8 @@
       "size": "small",
       "owner": "neutral",
       "troops": 5,
-      "hasGoldVein": false,
       "building": null,
-      "kind": "chest"
+      "kind": "altar"
     },
     {
       "id": "b3",
@@ -90,7 +89,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 4,
-      "hasGoldVein": false,
       "building": null
     }
   ],

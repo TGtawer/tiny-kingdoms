@@ -1,6 +1,5 @@
 import type * as Phaser from 'phaser';
 import { COLORS, HUD, TUTORIAL_FX } from '../config/game';
-import { SPECIAL_NODES, type BuildingType } from '../config/balance';
 import { dragPath, type FingerHint, type TutorialStep, type UiAnchor } from '../core/tutorial/tutorial';
 import { t } from '../i18n/i18n';
 import { drawHintPlaque } from './hintPlaque';
@@ -12,8 +11,6 @@ export interface TutorialContext {
   node(id: string): Point | null;
   /** Screen position of a HUD element (null while it is not shown). */
   ui(anchor: UiAnchor): Point | null;
-  /** Screen position of a build menu button (null while the menu is closed). */
-  build(type: BuildingType): Point | null;
   /** Node a boss has marked for its next strike, if any. */
   bossTarget(): string | null;
 }
@@ -46,7 +43,7 @@ export class TutorialView {
     this.scene = scene;
     this.panel = scene.add.graphics().setDepth(95);
     this.text = scene.add.text(0, 0, '', textStyle(17, COLORS.textDark)).setOrigin(0.5).setAlign('center').setDepth(96);
-    // Above the HUD (depth 100) and the build menu, so rings around HUD buttons are visible.
+    // Above the HUD (depth 100), so rings around HUD buttons are visible.
     this.uiRing = scene.add.graphics().setDepth(105);
     this.finger = scene.add.graphics().setDepth(106);
     this.drawFinger();
@@ -72,8 +69,7 @@ export class TutorialView {
     this.finger.setVisible(Boolean(shown?.finger));
     this.uiRing.setVisible(visible);
     if (!shown) return;
-    // Hints may show balance numbers (e.g. the chest gold).
-    this.text.setText(t(shown.hint!, { gold: SPECIAL_NODES.chest.gold }));
+    this.text.setText(t(shown.hint!));
     this.layout();
     this.panel.setAlpha(0);
     this.text.setAlpha(0);
@@ -131,9 +127,9 @@ export class TutorialView {
     this.uiRing.clear();
     const pulse = 0.5 + 0.5 * Math.sin(time / 180);
     for (const h of step.highlight ?? []) {
-      const p = 'ui' in h ? ctx.ui(h.ui) : 'build' in h ? ctx.build(h.build) : null;
+      const p = 'ui' in h ? ctx.ui(h.ui) : null;
       if (!p) continue;
-      const r = px('build' in h ? 44 : 26) + pulse * px(4);
+      const r = px(26) + pulse * px(4);
       this.uiRing.lineStyle(px(4), COLORS.hint, 0.5 + 0.5 * pulse).strokeCircle(p.x, p.y, r);
     }
 

@@ -1,4 +1,4 @@
-import { buildCost, sendAmount, validate, type Command } from '../sim/commands';
+import { sendAmount, type Command } from '../sim/commands';
 import { armyPath } from '../sim/pathfinding';
 import { spellCost } from '../sim/spells';
 import { isAttacked, type World } from '../sim/World';
@@ -8,28 +8,33 @@ import { currentStep, dragPath, resolveFrom, type StepCondition, type TutorialSt
  * The lesson gate (PLAYTEST-1 F-6, GDD 6): first the tutorial, then freedom. While a lesson runs only the action of
  * the current hint works, with the nodes of its finger and highlight; on wait and info steps inside the lesson
  * nothing does. Pause, exit, restart, sound and music are never gated (the scene doesn't ask). Nothing here adds
- * troops or gold: a script must always be doable, which `stepProblem` checks and the lesson test proves.
+ * troops or points: a script must always be doable, which `stepProblem` checks and the lesson test proves.
  * Pure functions over the tutorial state and the world.
  */
 
 /** Player input outside the command queue that the gate rules on. */
 export type GateUi =
-  /** Open the build menu of an own node. */
-  | { type: 'select'; node: string }
-  /** Close the build menu (a tap elsewhere or on the same node again). */
-  | { type: 'deselect' }
   /** Press the spell button (arm or disarm). */
-  | { type: 'spellSelect' };
+  { type: 'spellSelect' };
 
 /** An action step: it waits for the player and slows the battle down (`slow`). */
 export function isActionStep(step: TutorialStep | null): boolean {
   return step?.slow === true;
 }
 
-/** Index of the last action step of the script (-1 if it has none). */
+/**
+ * Index of the last step of the lesson (-1 if it has no action step): the last action step, plus the capture waits
+ * right after it — a lesson that ends on a swipe ("capture the barracks") lasts until its target is taken, so the
+ * enemy does not contest it on the way.
+ */
 function lastActionIndex(state: TutorialState): number {
   const steps = state.script.steps;
-  for (let i = steps.length - 1; i >= 0; i--) if (isActionStep(steps[i]!)) return i;
+  for (let i = steps.length - 1; i >= 0; i--) {
+    if (!isActionStep(steps[i]!)) continue;
+    let end = i;
+    while (steps[end + 1]?.until.type === 'capture') end++;
+    return end;
+  }
   return -1;
 }
 
@@ -73,12 +78,6 @@ function pointedNodes(step: TutorialStep, world: World): string[] {
   return out;
 }
 
-/** The node a build (or its menu) is for: the condition's node, else the finger's tap, else any own node (null). */
-function buildNode(step: TutorialStep, until: Extract<StepCondition, { type: 'build' }>): string | null {
-  if (until.node) return until.node;
-  return step.finger?.kind === 'tap' ? step.finger.node : null;
-}
-
 /**
  * Whether one swipe — `sources` to `to`, all in one gesture — is what the current step asks for:
  * the finger's sources and target (all of the finger's sources for `minSources`), and the condition's `to`/`from`.
@@ -113,15 +112,10 @@ export function isCommandAllowed(state: TutorialState | null, world: World, cmd:
   const step = currentStep(state!);
   if (!step || !isActionStep(step)) return false;
   return parts(step.until).some((u) => {
-    if (cmd.type === 'build' && u.type === 'build') {
-      const node = buildNode(step, u);
-      return (!u.building || cmd.building === u.building) && (node === null || cmd.nodeId === node);
-    }
     if (cmd.type === 'cast' && u.type === 'cast') {
       const nodes = pointedNodes(step, world);
       return (!u.spell || cmd.spell === u.spell) && (nodes.length === 0 || nodes.includes(cmd.nodeId));
     }
-    // Upgrades are never part of a lesson.
     return false;
   });
 }
@@ -131,26 +125,13 @@ export function isUiAllowed(state: TutorialState | null, ui: GateUi): boolean {
   if (!gateLocked(state)) return true;
   const step = currentStep(state!);
   if (!step || !isActionStep(step)) return false;
-  return parts(step.until).some((u) => {
-    if (ui.type === 'select') {
-      if (u.type === 'select') return !u.node || ui.node === u.node;
-      // A build step opens the menu of its node (the tower lesson taps the pass, then builds).
-      if (u.type === 'build') {
-        const node = buildNode(step, u);
-        return node === null || ui.node === node;
-      }
-      return false;
-    }
-    // The menu of a build step stays open until the building is placed.
-    if (ui.type === 'deselect') return false;
-    // The spell button arms the spell; on a cast step it may be pressed again to re-arm.
-    return u.type === 'spellSelect' || u.type === 'cast';
-  });
+  // The spell button arms the spell; on a cast step it may be pressed again to re-arm.
+  return ui.type === 'spellSelect' && parts(step.until).some((u) => u.type === 'spellSelect' || u.type === 'cast');
 }
 
 /**
  * Why the current action step can't be done right now (null: it can). Checked at the start of every action step
- * by the lesson test: enough gold for the building or spell, a source with more than one unit that is not attacked,
+ * by the lesson test: a spell ready (points and cooldown), a source with more than one unit that is not attacked,
  * a path to the target. A step that also ends on a boss event is exempt (it ends by itself).
  */
 export function stepProblem(state: TutorialState, world: World): string | null {
@@ -158,7 +139,7 @@ export function stepProblem(state: TutorialState, world: World): string | null {
   if (!step || !isActionStep(step)) return null;
   const ps = parts(step.until);
   if (ps.some((u) => u.type === 'special')) return null;
-  const gold = world.sides.player.gold;
+  const points = world.sides.player.points;
   const problems: string[] = [];
   for (const u of ps) {
     if (u.type === 'send') {
@@ -174,21 +155,13 @@ export function stepProblem(state: TutorialState, world: World): string | null {
       const need = path && (u.minSources ?? 1) > 1 ? sources.length : (u.minSources ?? 1);
       if (ready.length >= need) return null;
       problems.push(`send: ${ready.length} of ${need} sources ready (${sources.join(', ')} → ${to ?? 'any'})`);
-    } else if (u.type === 'build') {
-      const node = buildNode(step, u);
-      const ok = node === null || validate(world, { type: 'build', side: 'player', nodeId: node, building: u.building ?? 'barracks' }) === null;
-      if (gold >= buildCost(0)! && ok) return null;
-      problems.push(`build: gold ${gold} of ${buildCost(0)}, node ${node ?? 'any'}`);
     } else if (u.type === 'cast' || u.type === 'spellSelect') {
       const spell = u.type === 'cast' ? u.spell : undefined;
       const spells = spell ? [spell] : world.sides.player.unlockedSpells;
-      if (spells.some((s) => world.sides.player.unlockedSpells.includes(s) && gold >= spellCost(s) && world.sides.player.spellCooldowns[s] <= 0)) {
+      if (spells.some((s) => world.sides.player.unlockedSpells.includes(s) && points >= spellCost(s) && world.sides.player.spellCooldowns[s] <= 0)) {
         return null;
       }
-      problems.push(`${u.type}: no spell ready (gold ${gold})`);
-    } else if (u.type === 'select') {
-      if (!u.node || world.nodes[u.node]?.owner === 'player') return null;
-      problems.push(`select: ${u.node} is not the player's`);
+      problems.push(`${u.type}: no spell ready (points ${Math.floor(points)})`);
     } else {
       return null;
     }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, NODES } from '../../../src/config/balance';
-import { goldRate, nodeCapacity, sideGoldRate, troopRate } from '../../../src/core/sim/economy';
-import { step } from '../../../src/core/sim/tick';
+import { BUILDINGS, NODES, SPECIAL_NODES, SPELL_POINTS } from '../../../src/config/balance';
+import { nodeCapacity, sidePointsRate, troopRate } from '../../../src/core/sim/economy';
 import { lineWorld, run } from '../helpers';
 
 describe('troop production', () => {
@@ -23,69 +22,55 @@ describe('troop production', () => {
     expect(world.nodes.P!.troops).toBe(100);
   });
 
-  it('neutral nodes do not produce troops or gold', () => {
-    const world = lineWorld({ N: { troops: 5, hasGoldVein: true, building: { type: 'mine', level: 3 } } });
+  it('neutral nodes do not produce troops, even with barracks', () => {
+    const world = lineWorld({ N: { troops: 5, building: { type: 'barracks' } } });
     run(world, 50);
     expect(world.nodes.N!.troops).toBe(5);
     expect(troopRate(world.nodes.N!, world.sides.player.modifiers)).toBe(0);
-    expect(goldRate(world.nodes.N!, world.sides.player.modifiers)).toBe(0);
   });
 
-  it.each([1, 2, 3] as const)('barracks level %i multiplies production and adds capacity', (lvl) => {
-    const world = lineWorld({ P: { troops: 0, building: { type: 'barracks', level: lvl } } });
+  it('barracks (one level) multiply production and add capacity', () => {
+    const world = lineWorld({ P: { troops: 0, building: { type: 'barracks' } } });
     const p = world.nodes.P!;
-    expect(nodeCapacity(p)).toBe(NODES.small.capacity + BUILDINGS.barracks.extraCapacity[lvl - 1]!);
-    expect(troopRate(p, world.sides.player.modifiers)).toBeCloseTo(
-      NODES.small.troopsPerSec * BUILDINGS.barracks.productionMult[lvl - 1]!,
-    );
+    expect(nodeCapacity(p)).toBe(NODES.small.capacity + BUILDINGS.barracks.extraCapacity);
+    expect(troopRate(p, world.sides.player.modifiers)).toBeCloseTo(NODES.small.troopsPerSec * BUILDINGS.barracks.productionMult);
   });
 
   it('applies the side production multiplier (enemy productionMult from level)', () => {
-    const world = lineWorld({ E: { troops: 0 } }, { enemy: { productionMult: 0.7, aiThinkMs: 1000, aggression: 0.5, startGold: 0 } });
+    const world = lineWorld({ E: { troops: 0 } }, { enemy: { productionMult: 0.7, aiThinkMs: 1000, aggression: 0.5 } });
     run(world, 10);
     expect(world.nodes.E!.troops).toBeCloseTo(NODES.small.troopsPerSec * 0.7, 6);
   });
 });
 
-describe('gold', () => {
-  it('every owned node gives base gold', () => {
-    const world = lineWorld({ P: { size: 'large' } });
-    run(world, 10);
-    expect(world.sides.player.gold).toBeCloseTo(NODES.large.goldPerSec, 6);
-    expect(world.sides.enemy.gold).toBeCloseTo(NODES.small.goldPerSec, 6);
-  });
-
-  it.each([1, 2, 3] as const)('mine level %i on a gold vein adds extra gold', (lvl) => {
-    const world = lineWorld({ P: { hasGoldVein: true, building: { type: 'mine', level: lvl } } });
-    run(world, 10);
-    expect(world.sides.player.gold).toBeCloseTo(NODES.small.goldPerSec + BUILDINGS.mine.extraGoldPerSec[lvl - 1]!, 6);
-  });
-
-  it('applies the gold income multiplier', () => {
+describe('spell points (GDD 3.7)', () => {
+  it('a battle starts with SPELL_POINTS.start for every side', () => {
     const world = lineWorld();
-    world.sides.player.modifiers.goldIncomeMult = 1.5;
-    step(world);
-    expect(world.sides.player.gold).toBeCloseTo(NODES.small.goldPerSec * 0.1 * 1.5, 9);
-  });
-});
-
-describe('sideGoldRate', () => {
-  it('sums the gold rate of the side nodes, mines and income bonus included', () => {
-    const world = lineWorld({
-      P: { size: 'large', hasGoldVein: true, building: { type: 'mine', level: 1 } },
-      N: { owner: 'player', size: 'small' },
-    });
-    world.sides.player.modifiers.goldIncomeMult = 2;
-    const expected = (NODES.large.goldPerSec + BUILDINGS.mine.extraGoldPerSec[0] + NODES.small.goldPerSec) * 2;
-    expect(sideGoldRate(world, 'player')).toBeCloseTo(expected, 9);
-    expect(sideGoldRate(world, 'enemy')).toBeCloseTo(NODES.small.goldPerSec, 9);
+    for (const side of ['player', 'enemy', 'enemy2'] as const) expect(world.sides[side].points).toBe(SPELL_POINTS.start);
   });
 
-  it('matches the gold actually produced', () => {
-    const world = lineWorld({ N: { owner: 'player' } });
-    const rate = sideGoldRate(world, 'player');
-    const before = world.sides.player.gold;
+  it('come with time at a flat rate, whatever the nodes', () => {
+    const world = lineWorld({ P: { size: 'large' }, N: { owner: 'player' } });
     run(world, 10);
-    expect(world.sides.player.gold - before).toBeCloseTo(rate, 6);
+    expect(world.sides.player.points).toBeCloseTo(SPELL_POINTS.start + SPELL_POINTS.perSec, 6);
+    expect(world.sides.enemy.points).toBeCloseTo(SPELL_POINTS.start + SPELL_POINTS.perSec, 6);
+  });
+
+  it('come faster with every altar the side holds; a neutral altar helps nobody', () => {
+    const one = lineWorld({ N: { owner: 'player', kind: 'altar' } });
+    expect(sidePointsRate(one, 'player')).toBeCloseTo(SPELL_POINTS.perSec * SPECIAL_NODES.altar.pointsMult, 9);
+    expect(sidePointsRate(one, 'enemy')).toBeCloseTo(SPELL_POINTS.perSec, 9);
+    const two = lineWorld({ P: { kind: 'altar' }, N: { owner: 'player', kind: 'altar' } });
+    expect(sidePointsRate(two, 'player')).toBeCloseTo(SPELL_POINTS.perSec * (1 + 2 * (SPECIAL_NODES.altar.pointsMult - 1)), 9);
+    const neutral = lineWorld({ N: { kind: 'altar' } });
+    expect(sidePointsRate(neutral, 'player')).toBeCloseTo(SPELL_POINTS.perSec, 9);
+  });
+
+  it('match the rate actually produced', () => {
+    const world = lineWorld({ N: { owner: 'player', kind: 'altar' } });
+    const rate = sidePointsRate(world, 'player');
+    const before = world.sides.player.points;
+    run(world, 10);
+    expect(world.sides.player.points - before).toBeCloseTo(rate, 6);
   });
 });

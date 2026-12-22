@@ -22,46 +22,34 @@
   },
   "c01_l03": {
     "steps": [
-      { "hint": "tut.gold", "highlight": [{ "ui": "gold" }], "until": { "type": "time", "sec": 3 } },
       {
-        "hint": "tut.tapCastle",
-        "highlight": [{ "node": "player" }],
-        "finger": { "kind": "tap", "node": "player" },
-        "until": { "type": "select", "node": "player" },
+        "hint": "tut.captureBarracks",
+        "highlight": [{ "node": "a" }],
+        "finger": { "kind": "drag", "from": "player", "to": "a" },
+        "until": { "type": "send", "to": "a" },
         "slow": true
       },
-      {
-        "hint": "tut.buildBarracks",
-        "highlight": [{ "build": "barracks" }],
-        "until": { "type": "build", "building": "barracks" },
-        "slow": true
-      },
-      { "hint": "tut.barracks", "until": { "type": "time", "sec": 4 } }
+      { "until": { "type": "capture", "node": "a" } },
+      { "hint": "tut.barracks", "highlight": [{ "node": "a" }], "until": { "type": "time", "sec": 4 } }
     ]
   },
   "c01_l05": {
     "steps": [
       {
-        "hint": "tut.takePass",
+        "hint": "tut.captureTower",
         "highlight": [{ "node": "neck" }],
         "finger": { "kind": "drag", "from": "player", "to": "neck" },
         "until": { "type": "send", "to": "neck" },
         "slow": true
       },
       { "until": { "type": "capture", "node": "neck" } },
-      {
-        "hint": "tut.buildTower",
-        "highlight": [{ "node": "neck" }],
-        "finger": { "kind": "tap", "node": "neck" },
-        "until": { "type": "build", "building": "tower", "node": "neck" },
-        "slow": true
-      },
       { "hint": "tut.tower", "highlight": [{ "node": "neck" }], "until": { "type": "time", "sec": 4 } }
     ]
   },
   "c01_l07": {
     "requires": { "activeSpell": "reinforcement" },
     "steps": [
+      { "until": { "type": "spellReady" } },
       {
         "hint": "tut.tapSpell",
         "highlight": [{ "ui": "spell" }],
@@ -77,12 +65,13 @@
         "slow": true
       },
       { "hint": "tut.spellCost", "highlight": [{ "ui": "spell" }], "until": { "type": "time", "sec": 4 } }
-    ]
+    ],
+    "gate": "step"
   },
   "c01_l08": {
     "steps": [
       {
-        "hint": "tut.chest",
+        "hint": "tut.altar",
         "highlight": [{ "node": "a3" }],
         "finger": { "kind": "drag", "from": "player", "to": "a3" },
         "until": { "type": "send", "to": "a3" },

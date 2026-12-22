@@ -109,7 +109,6 @@ export class UpgradesScene extends Phaser.Scene {
     const bonusValue: Record<BonusId, number> = {
       startArmy: per.startArmy,
       troopProduction: Math.round(per.troopProduction * 100),
-      goldIncome: Math.round(per.goldIncome * 100),
       unitStrength: Math.round(per.unitStrength * 100),
     };
     // Unit strength is hidden: 1 unit = 1 unit with stream armies (GDD 4.3).

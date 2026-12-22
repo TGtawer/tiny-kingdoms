@@ -7,7 +7,7 @@ describe('parseSave', () => {
     const save = defaultSave(123);
     save.progress.crystals = 77;
     save.progress.completed = ['c01_l01', 'c01_l02'];
-    save.progress.bonuses.goldIncome = 3;
+    save.progress.bonuses.troopProduction = 3;
     expect(parseSave(serializeSave(save))).toEqual(save);
   });
 
@@ -20,18 +20,18 @@ describe('parseSave', () => {
 
   it('fills missing fields and drops bad values', () => {
     const save = parseSave({
-      version: 1,
+      version: SAVE_VERSION,
       updatedAt: 5,
       progress: {
         crystals: -10,
         completed: ['a', 'a', 7, 'b'],
-        bonuses: { goldIncome: 99, unitStrength: 'x', startArmy: 2.7 },
+        bonuses: { troopProduction: 99, unitStrength: 'x', startArmy: 2.7, goldIncome: 4 },
       },
     });
     expect(save.updatedAt).toBe(5);
     expect(save.progress.crystals).toBe(0);
     expect(save.progress.completed).toEqual(['a', 'b']);
-    expect(save.progress.bonuses).toEqual({ startArmy: 2, troopProduction: 0, goldIncome: BONUSES.maxLevel, unitStrength: 0 });
+    expect(save.progress.bonuses).toEqual({ startArmy: 2, troopProduction: BONUSES.maxLevel, unitStrength: 0 });
     expect(save.progress.spellUpgrades).toEqual({ fireball: 0, reinforcement: 0, shield: 0 });
   });
 
@@ -130,17 +130,22 @@ describe('music setting (v6)', () => {
   });
 });
 
-describe('buildings learned by use (v9, PLAYTEST-1 F-5)', () => {
-  it('a won lesson counts as learned: level 3 → barracks, level 5 → tower', () => {
-    expect(parseSave({ version: 8, progress: { completed: ['c01_l01', 'c01_l02'] } }).progress.learned).toEqual([]);
-    expect(parseSave({ version: 8, progress: { completed: ['c01_l01', 'c01_l02', 'c01_l03', 'c01_l04'] } }).progress.learned).toEqual(['barracks']);
-    const all = parseSave({ version: 8, progress: { completed: ['c01_l03', 'c01_l05', 'c01_l06'] } });
-    expect(all.version).toBe(SAVE_VERSION);
-    expect(all.progress.learned).toEqual(['barracks', 'tower']);
+describe('no gold, no building (v11, GDD 3.4, 3.7)', () => {
+  it('crystals spent on the gold income bonus come back; the bonus and learned buildings are dropped', () => {
+    const save = parseSave({
+      version: 10,
+      progress: { crystals: 7, completed: ['c01_l03'], bonuses: { startArmy: 1, goldIncome: 3 }, learned: ['barracks'] },
+    });
+    expect(save.version).toBe(SAVE_VERSION);
+    // Levels 1–3 cost 50, 68 and 91 crystals then.
+    expect(save.progress.crystals).toBe(7 + 50 + 68 + 91);
+    expect(save.progress.bonuses).toEqual({ startArmy: 1, troopProduction: 0, unitStrength: 0 });
+    expect(save.progress).not.toHaveProperty('learned');
   });
 
-  it('keeps only known buildings, once each', () => {
-    expect(parseSave({ version: 9, progress: { learned: ['tower', 'tower', 'castle', 3] } }).progress.learned).toEqual(['tower']);
+  it('a save without the bonus keeps its crystals; a v11 save is not refunded again', () => {
+    expect(parseSave({ version: 10, progress: { crystals: 40, bonuses: {} } }).progress.crystals).toBe(40);
+    expect(parseSave({ version: 11, progress: { crystals: 40, bonuses: { goldIncome: 5 } } }).progress.crystals).toBe(40);
   });
 });
 

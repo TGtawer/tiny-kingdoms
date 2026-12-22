@@ -53,12 +53,12 @@ describe('a unit arriving at a node (GDD 3.6)', () => {
 });
 
 describe('capture and buildings', () => {
-  it('a building of any type and level passes to the new owner intact (PLAYTEST-1 F-3)', () => {
-    for (const type of ['barracks', 'mine'] as const) {
-      for (const level of [1, 2, 3] as const) {
-        const world = lineWorld({ E: { troops: 0, building: { type, level } } });
+  it('a building of any type passes to the new owner intact (PLAYTEST-1 F-3)', () => {
+    for (const type of ['barracks', 'tower'] as const) {
+      {
+        const world = lineWorld({ E: { troops: 0, building: { type } } });
         arrive(world, 'E');
-        expect(world.nodes.E).toMatchObject({ owner: 'player', building: { type, level } });
+        expect(world.nodes.E).toMatchObject({ owner: 'player', building: { type } });
       }
     }
   });

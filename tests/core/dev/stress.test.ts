@@ -6,11 +6,11 @@ import { createWorld } from '../../../src/core/sim/World';
 import { getLevel, STRESS_LEVEL } from '../../../src/levels';
 
 describe('stress driver (ARCHITECTURE.md «Производительность»)', () => {
-  it('dev_stress is a valid 20-node level of large nodes with level 3 barracks, reachable by id', () => {
+  it('dev_stress is a valid 20-node level of large nodes with barracks, reachable by id', () => {
     expect(validateLevel(STRESS_LEVEL).ok).toBe(true);
     expect(getLevel('dev_stress')).toBe(STRESS_LEVEL);
     expect(STRESS_LEVEL.nodes).toHaveLength(20);
-    expect(STRESS_LEVEL.nodes.every((n) => n.size === 'large' && n.building?.level === 3)).toBe(true);
+    expect(STRESS_LEVEL.nodes.every((n) => n.size === 'large' && n.building?.type === 'barracks')).toBe(true);
   });
 
   it('keeps the field at the target number of units and every node streaming', () => {

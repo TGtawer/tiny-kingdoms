@@ -115,7 +115,7 @@ const citadelLevel = (): LevelData =>
         size: 'large',
         kind: 'fortress',
         capital: true,
-        building: { type: 'barracks', level: 3 },
+        building: { type: 'barracks' },
       }),
       node('F', 0.6, 0.8, { owner: 'enemy', troops: 5 }),
     ],

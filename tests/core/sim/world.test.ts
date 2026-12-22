@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { SPELL_POINTS } from '../../../src/config/balance';
 import type { Command } from '../../../src/core/sim/commands';
 import { step } from '../../../src/core/sim/tick';
 import { createWorld, random } from '../../../src/core/sim/World';
 import { level, lineWorld, node } from '../helpers';
 
 describe('createWorld', () => {
-  it('copies level data and sets start gold', () => {
+  it('copies level data; every side starts with SPELL_POINTS.start', () => {
     const data = level([node('P', 0, 0, { owner: 'player', troops: 7 }), node('E', 1, 0, { owner: 'enemy' })], [['P', 'E']], {
-      playerStartGold: 20,
-      enemy: { productionMult: 0.7, aiThinkMs: 1000, aggression: 0.5, startGold: 15 },
+      enemy: { productionMult: 0.7, aiThinkMs: 1000, aggression: 0.5 },
     });
     const world = createWorld(data);
-    expect(world.sides.player.gold).toBe(20);
-    expect(world.sides.enemy.gold).toBe(15);
+    expect(world.sides.player.points).toBe(SPELL_POINTS.start);
+    expect(world.sides.enemy.points).toBe(SPELL_POINTS.start);
     expect(world.sides.enemy.modifiers.troopProductionMult).toBe(0.7);
     world.nodes.P!.troops = 99;
     expect(data.nodes[0]!.troops).toBe(7);
@@ -36,10 +36,10 @@ describe('determinism', () => {
     const script: Record<number, Command[]> = {
       0: [{ type: 'send', side: 'player', from: 'P', to: 'N' }],
       30: [{ type: 'send', side: 'enemy', from: 'E', to: 'N' }],
-      60: [{ type: 'build', side: 'player', nodeId: 'P', building: 'barracks' }],
+      60: [{ type: 'send', side: 'player', from: 'P', to: 'N' }],
     };
-    const a = lineWorld({}, { playerStartGold: 50 });
-    const b = lineWorld({}, { playerStartGold: 50 });
+    const a = lineWorld();
+    const b = lineWorld();
     for (let i = 0; i < 300; i++) {
       step(a, script[i] ?? []);
       step(b, script[i] ?? []);

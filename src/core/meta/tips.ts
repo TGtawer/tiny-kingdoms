@@ -1,23 +1,9 @@
 import type { Progress } from './Progress';
+import { isUpgradesOpen } from './unlocks';
 import { bonusCost, OFFERED_BONUS_IDS } from './upgrades';
 
-/** What the defeat tip needs to know about the lost battle. */
-export interface DefeatSummary {
-  builtBarracks: boolean;
-  builtMine: boolean;
-  /** At some point the player owned a gold-vein node without a mine on it. */
-  hadVeinWithoutMine: boolean;
-}
-
-/** What the player has been taught so far (unlocks.ts): tips only suggest open things (TUTORIAL.md T-3). */
-export interface TipAvailability {
-  barracks: boolean;
-  mine: boolean;
-  upgrades: boolean;
-}
-
 /** i18n key suffix of the tip (`tip.<id>`); 'upgrades' also offers the Upgrades button. */
-export type DefeatTip = 'barracks' | 'mine' | 'upgrades';
+export type DefeatTip = 'upgrades';
 
 /** Whether any permanent bonus can be bought with the crystals the player has. */
 export function canBuyUpgrade(progress: Progress): boolean {
@@ -27,10 +13,10 @@ export function canBuyUpgrade(progress: Progress): boolean {
   });
 }
 
-/** One tip for the defeat screen, by simple rules in priority order; null when none applies. */
-export function defeatTip(summary: DefeatSummary, progress: Progress, available: TipAvailability): DefeatTip | null {
-  if (available.barracks && !summary.builtBarracks) return 'barracks';
-  if (available.mine && summary.hadVeinWithoutMine && !summary.builtMine) return 'mine';
-  if (available.upgrades && canBuyUpgrade(progress)) return 'upgrades';
-  return null;
+/**
+ * The defeat screen tip (GDD 4.2): the Upgrades screen when it is open and the crystals buy a bonus; null otherwise.
+ * Nothing is built in battle any more, so there are no building tips.
+ */
+export function defeatTip(progress: Progress): DefeatTip | null {
+  return isUpgradesOpen(progress) && canBuyUpgrade(progress) ? 'upgrades' : null;
 }

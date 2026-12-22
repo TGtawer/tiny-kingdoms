@@ -1,4 +1,4 @@
-import { TICK_MS, TUTORIAL, type BuildingType, type SpellId } from '../../config/balance';
+import { SPELLS, TICK_MS, TUTORIAL, type SpellId } from '../../config/balance';
 import type { LevelData } from '../level/schema';
 import type { Progress } from '../meta/Progress';
 import { activeSpell } from '../meta/spellbook';
@@ -13,11 +13,11 @@ import type { World } from '../sim/World';
  * done (see sim/clock.ts). During the lesson only the current step's action works (gate.ts, PLAYTEST-1 F-6).
  */
 
-/** HUD elements a step can point at: the gold counter, the spell button, the goal plaque. */
-export type UiAnchor = 'gold' | 'spell' | 'goal';
+/** HUD elements a step can point at: the spell button, the goal plaque. */
+export type UiAnchor = 'spell' | 'goal';
 
 /** `bossTarget`: the node a boss has just marked (changes during the battle). */
-export type TutorialAnchor = { node: string } | { ui: UiAnchor } | { build: BuildingType } | { bossTarget: true };
+export type TutorialAnchor = { node: string } | { ui: UiAnchor } | { bossTarget: true };
 
 export type FingerHint =
   /** Swipe from `from` to `to`, or along `path` (own nodes, then the target) for a multi-node swipe. */
@@ -37,11 +37,9 @@ export type StepCondition =
    */
   | { type: 'send'; to?: string; from?: string; minSources?: number }
   | { type: 'capture'; node?: string }
-  | { type: 'build'; building?: BuildingType; node?: string }
-  | { type: 'gold'; atLeast: number }
   | { type: 'time'; sec: number }
-  /** UI-only: the player opened the build menu on a node. */
-  | { type: 'select'; node?: string }
+  /** The player's first spell can be cast: enough spell points and no cooldown (a battle starts with none). */
+  | { type: 'spellReady' }
   /** UI-only: the player pressed the spell button. */
   | { type: 'spellSelect' }
   | { type: 'cast'; spell?: SpellId }
@@ -78,7 +76,7 @@ export interface TutorialState {
   stepStartTick: number;
 }
 
-export type UiEvent = { type: 'select'; node: string } | { type: 'spellSelect'; spell: SpellId };
+export type UiEvent = { type: 'spellSelect'; spell: SpellId };
 
 export function startTutorial(script: TutorialScript, tick: number): TutorialState {
   return { script, index: 0, stepStartTick: tick };
@@ -166,21 +164,13 @@ function isDone(
           world.nodes[e.nodeId]?.owner === 'player' &&
           (!until.node || e.nodeId === until.node),
       );
-    case 'build':
-      return events.some(
-        (e) =>
-          e.type === 'applied' &&
-          e.command.type === 'build' &&
-          e.command.side === 'player' &&
-          (!until.building || e.command.building === until.building) &&
-          (!until.node || e.command.nodeId === until.node),
-      );
-    case 'gold':
-      return world.sides.player.gold >= until.atLeast;
     case 'time':
       return (world.tick - state.stepStartTick) * TICK_MS >= until.sec * 1000;
-    case 'select':
-      return ui.some((e) => e.type === 'select' && (!until.node || e.node === until.node));
+    case 'spellReady': {
+      const side = world.sides.player;
+      const spell = side.unlockedSpells[0];
+      return spell !== undefined && side.points >= SPELLS[spell].cost && side.spellCooldowns[spell] <= 0;
+    }
     case 'spellSelect':
       return ui.some((e) => e.type === 'spellSelect');
     case 'cast':
@@ -211,7 +201,7 @@ export function validateTutorial(script: TutorialScript, level: LevelData, hasKe
       node(u.to, where);
       if (u.from !== 'bossTarget') node(u.from, where);
     }
-    if (u.type === 'capture' || u.type === 'build' || u.type === 'select') node(u.node, where);
+    if (u.type === 'capture') node(u.node, where);
     if (u.type === 'any') {
       if (u.of.length === 0) errors.push(`${level.id} ${where}: 'any' needs conditions`);
       u.of.forEach((c) => condition(c, where));
@@ -238,7 +228,6 @@ export function validateTutorial(script: TutorialScript, level: LevelData, hasKe
         if (u.type === 'send' && !endsByItself && f?.kind !== 'drag' && !u.to && !u.from) {
           errors.push(`${level.id} ${where}: an action send needs a drag finger, 'to' or 'from'`);
         }
-        if (u.type === 'build' && !u.building) errors.push(`${level.id} ${where}: an action build needs a building`);
         if (u.type === 'cast' && !u.spell) errors.push(`${level.id} ${where}: an action cast needs a spell`);
       }
     }

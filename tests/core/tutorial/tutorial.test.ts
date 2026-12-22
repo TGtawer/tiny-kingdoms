@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SLOW_MO, TUTORIAL } from '../../../src/config/balance';
+import { SLOW_MO, SPELLS, TUTORIAL } from '../../../src/config/balance';
 import { battleSpeed, runClock } from '../../../src/core/sim/clock';
 import { defaultProgress } from '../../../src/core/meta/Progress';
 import {
@@ -40,20 +40,21 @@ describe('tutorial steps', () => {
     expect(currentStep(t)).toBeNull();
   });
 
-  it('build: matches the building type', () => {
-    const world = freezeEconomy(lineWorld({}, { playerStartGold: 200 }));
-    const t = startTutorial(script({ type: 'build', building: 'barracks' }), world.tick);
-    expect(advanceTutorial(t, world, step(world, [{ type: 'build', side: 'player', nodeId: 'P', building: 'tower' }]))).toBe(false);
-    world.nodes.N!.owner = 'player';
-    expect(advanceTutorial(t, world, step(world, [{ type: 'build', side: 'player', nodeId: 'N', building: 'barracks' }]))).toBe(true);
+  it('spellReady: waits until the first spell has its points and no cooldown', () => {
+    const world = lineWorld({}, {}, { player: { unlockedSpells: ['reinforcement'] } });
+    const t = startTutorial(script({ type: 'spellReady' }), world.tick);
+    expect(advanceTutorial(t, world, step(world))).toBe(false);
+    world.sides.player.points = SPELLS.reinforcement.cost;
+    world.sides.player.spellCooldowns.reinforcement = 1000;
+    expect(advanceTutorial(t, world, [])).toBe(false);
+    world.sides.player.spellCooldowns.reinforcement = 0;
+    expect(advanceTutorial(t, world, [])).toBe(true);
   });
 
-  it('gold: waits until the player has enough', () => {
-    const world = lineWorld({}, { playerStartGold: 0 });
-    const t = startTutorial(script({ type: 'gold', atLeast: 1 }), world.tick);
-    expect(advanceTutorial(t, world, step(world))).toBe(false);
-    run(world, 40);
-    expect(advanceTutorial(t, world, [])).toBe(true);
+  it('spellReady: never without a spell', () => {
+    const world = lineWorld();
+    world.sides.player.points = 1000;
+    expect(advanceTutorial(startTutorial(script({ type: 'spellReady' }), world.tick), world, [])).toBe(false);
   });
 
   it('time: counts from the start of the step', () => {
@@ -65,12 +66,6 @@ describe('tutorial steps', () => {
     expect(advanceTutorial(t, world, [])).toBe(true);
   });
 
-  it('select: UI event for the build menu', () => {
-    const world = lineWorld();
-    const t = startTutorial(script({ type: 'select', node: 'P' }), world.tick);
-    expect(advanceTutorial(t, world, [], [{ type: 'select', node: 'N' }])).toBe(false);
-    expect(advanceTutorial(t, world, [], [{ type: 'select', node: 'P' }])).toBe(true);
-  });
 
   it('send minSources: one swipe through at least two own nodes', () => {
     const world = freezeEconomy(lineWorld({ N: { owner: 'player', troops: 10 }, E: { troops: 1 } }));
@@ -94,10 +89,11 @@ describe('tutorial steps', () => {
   });
 
   it('spellSelect (UI) and cast', () => {
-    const world = freezeEconomy(lineWorld({}, { playerStartGold: 200 }));
+    const world = freezeEconomy(lineWorld());
+    world.sides.player.points = 200;
     world.sides.player.unlockedSpells = ['reinforcement'];
     const t = startTutorial(script({ type: 'spellSelect' }, { type: 'cast', spell: 'reinforcement' }), world.tick);
-    expect(advanceTutorial(t, world, [], [{ type: 'select', node: 'P' }])).toBe(false);
+    expect(advanceTutorial(t, world, [])).toBe(false);
     expect(advanceTutorial(t, world, [], [{ type: 'spellSelect', spell: 'reinforcement' }])).toBe(true);
     expect(advanceTutorial(t, world, step(world))).toBe(false);
     expect(advanceTutorial(t, world, step(world, [{ type: 'cast', side: 'player', spell: 'reinforcement', nodeId: 'P' }]))).toBe(true);
@@ -105,7 +101,7 @@ describe('tutorial steps', () => {
 
   it('any: done when one of the conditions is', () => {
     const world = freezeEconomy(lineWorld());
-    const t = startTutorial(script({ type: 'any', of: [{ type: 'select', node: 'N' }, { type: 'send' }] }), world.tick);
+    const t = startTutorial(script({ type: 'any', of: [{ type: 'capture', node: 'E' }, { type: 'send' }] }), world.tick);
     expect(advanceTutorial(t, world, step(world))).toBe(false);
     expect(advanceTutorial(t, world, step(world, [{ type: 'send', side: 'player', from: 'P', to: 'N' }]))).toBe(true);
   });

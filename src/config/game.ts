@@ -512,34 +512,18 @@ export const MAP_FX = {
   },
 } as const;
 
-/** Build menu strip in the bottom HUD bar, CSS px. */
-export const BUILD_MENU = {
-  /** Max button width when several options are shown (shrinks to fit narrow screens). */
-  buttonWidth: 132,
-  /** Max button width for a single upgrade / max-level button. */
-  singleButtonWidth: 180,
-  buttonHeight: 66,
-  gap: 10,
-  /** Side margin of the button row. */
-  padding: 12,
-  /** Min vertical space between a button and the bar edges. */
-  barInset: 6,
-} as const;
-
 /**
- * Build menu buttons the player can't afford yet (docs/BUILD-BUTTON.md BB-3, BB-5; the gold-fill look won, BB-6).
- * CSS px, ms, colors.
- * Starting numbers, tuned in the game.
+ * The spell button (GDD 3.8): it fills with spell points and tells when the spell is ready. The fill look is the
+ * former build button's (docs/BUILD-BUTTON.md BB-5). CSS px, ms, colors. Starting numbers, tuned in the game.
  */
-export const BUILD_BUTTON = {
-  /** A tap on an unaffordable button shakes it: x offsets (shares of `distance`) evenly over `ms`, back to 0. */
-  shake: { distance: 5, ms: 360, keys: [0, -1, 1, -0.6, 0.6, 0] },
-  /** When the gold first covers the price: the button grows to `popScale` at `peakAt` of `popMs` and back. */
-  ready: { popScale: 1.08, popMs: 420, peakAt: 0.35 },
+export const SPELL_BUTTON = {
+  /** When the spell gets ready (points and cooldown): the button grows to `popScale` at `peakAt` of `popMs` and back. */
+  ready: { popScale: 1.15, popMs: 480, peakAt: 0.35 },
+  /** While ready and not armed: a glow ring around the button pulsing with this period; ring gap and width. */
+  glow: { periodMs: 1100, gap: 6, width: 4 },
   /**
-   * BB-5: a light grey face filling with gold from the left (share = floor(gold) / price), top to bottom gradient
-   * in `bands` steps, rounded corners sampled with `arcSegments` points. Dark text with no stroke and the icon
-   * as is: the dark text reads on both the gold and the grey (after the playtest review, 2026-11-07).
+   * A light grey face filling with gold from the left (share = floor(points) / cost), top to bottom gradient in
+   * `bands` steps, rounded corners sampled with `arcSegments` points; `text`: the "points / cost" label.
    */
   fill: {
     face: COLORS.buttonDisabled,
@@ -547,7 +531,6 @@ export const BUILD_BUTTON = {
     bottom: 0xff9f1c,
     bands: 8,
     arcSegments: 6,
-    /** Name, effect and price. */
     text: COLORS.textDark,
   },
 } as const;

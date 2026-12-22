@@ -2,12 +2,10 @@
   "id": "c01_l10",
   "chapter": 1,
   "index": 10,
-  "playerStartGold": 20,
   "enemy": {
     "productionMult": 0.7,
     "aiThinkMs": 1000,
-    "aggression": 0.5,
-    "startGold": 40
+    "aggression": 0.5
   },
   "tutorial": "c01_l10",
   "goal": {
@@ -21,7 +19,6 @@
       "size": "large",
       "owner": "player",
       "troops": 13,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -32,7 +29,6 @@
       "size": "large",
       "owner": "enemy",
       "troops": 25,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -42,9 +38,10 @@
       "y": 0.5,
       "size": "medium",
       "owner": "neutral",
-      "troops": 8,
-      "hasGoldVein": false,
-      "building": null
+      "troops": 12,
+      "building": {
+        "type": "tower"
+      }
     },
     {
       "id": "a1",
@@ -52,9 +49,10 @@
       "y": 0.111,
       "size": "small",
       "owner": "neutral",
-      "troops": 4,
-      "hasGoldVein": false,
-      "building": null
+      "troops": 6,
+      "building": {
+        "type": "tower"
+      }
     },
     {
       "id": "b1",
@@ -62,9 +60,10 @@
       "y": 0.889,
       "size": "small",
       "owner": "neutral",
-      "troops": 4,
-      "hasGoldVein": false,
-      "building": null
+      "troops": 6,
+      "building": {
+        "type": "tower"
+      }
     },
     {
       "id": "a2",
@@ -72,9 +71,10 @@
       "y": 0.79,
       "size": "small",
       "owner": "neutral",
-      "troops": 5,
-      "hasGoldVein": false,
-      "building": null
+      "troops": 8,
+      "building": {
+        "type": "barracks"
+      }
     },
     {
       "id": "b2",
@@ -82,9 +82,10 @@
       "y": 0.21,
       "size": "small",
       "owner": "neutral",
-      "troops": 5,
-      "hasGoldVein": false,
-      "building": null
+      "troops": 8,
+      "building": {
+        "type": "barracks"
+      }
     },
     {
       "id": "a3",
@@ -93,7 +94,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 4,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -103,7 +103,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 4,
-      "hasGoldVein": false,
       "building": null
     }
   ],

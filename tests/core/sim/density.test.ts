@@ -149,10 +149,10 @@ describe('any damage to the garrison is an attack (GDD 3.6, 3.8)', () => {
           node('E', 0.9, 0.5, { owner: 'enemy', size: 'large', troops: 20 }),
         ],
         [['P', 'E']],
-        { playerStartGold: 100 },
       ),
       { player: { unlockedSpells: ['fireball'] } },
     );
+    world.sides.player.points = 100;
     step(world, [send('E', 'P', 'enemy')]);
     expect(world.streams).toHaveLength(1);
     step(world, [{ type: 'cast', side: 'player', spell: 'fireball', nodeId: 'E' }]);

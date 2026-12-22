@@ -1,9 +1,9 @@
-import type { BuildingType, SpellId } from '../../config/balance';
+import type { SpellId } from '../../config/balance';
 import type { TourState } from './onboarding';
 import type { LevelData } from '../level/schema';
 
-export type BonusId = 'startArmy' | 'troopProduction' | 'goldIncome' | 'unitStrength';
-export const BONUS_IDS: readonly BonusId[] = ['startArmy', 'troopProduction', 'goldIncome', 'unitStrength'];
+export type BonusId = 'startArmy' | 'troopProduction' | 'unitStrength';
+export const BONUS_IDS: readonly BonusId[] = ['startArmy', 'troopProduction', 'unitStrength'];
 
 /** Everything the player keeps between battles. Plain data, saved as part of SaveData. */
 export interface Progress {
@@ -20,8 +20,6 @@ export interface Progress {
   unlockedSpells: SpellId[];
   /** The unlocked spell taken into battle; null until the first one is unlocked. */
   activeSpell: SpellId | null;
-  /** Buildings the player has built on their lesson: open in every battle (PLAYTEST-1 F-5, see unlocks.ts). */
-  learned: BuildingType[];
   /** Guided tours outside battle (see onboarding.ts). */
   onboarding: { upgradesTour: TourState };
 }
@@ -30,13 +28,12 @@ export function defaultProgress(): Progress {
   return {
     crystals: 0,
     completed: [],
-    bonuses: { startArmy: 0, troopProduction: 0, goldIncome: 0, unitStrength: 0 },
+    bonuses: { startArmy: 0, troopProduction: 0, unitStrength: 0 },
     spellUpgrades: { fireball: 0, reinforcement: 0, shield: 0 },
     stars: {},
     spentStars: 0,
     unlockedSpells: [],
     activeSpell: null,
-    learned: [],
     onboarding: { upgradesTour: 'pending' },
   };
 }

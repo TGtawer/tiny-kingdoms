@@ -11,8 +11,8 @@ export interface LevelNode {
   size: NodeSize;
   owner: LevelOwner;
   troops: number;
-  hasGoldVein: boolean;
-  building: { type: BuildingType; level: 1 | 2 | 3 } | null;
+  /** A building placed by the level (GDD 3.4); nobody builds in battle. */
+  building: { type: BuildingType } | null;
   /**
    * Start castle of its side ("capital"): drawn with a crown, which stays after the node changes owner.
    * At most one per side, only on a player or enemy start node.
@@ -33,7 +33,6 @@ export interface EnemyParams {
   aggression?: number;
   /** Enemy leader (GDD 3.10): AI character preset; aggression/aiThinkMs above override it. */
   leader?: LeaderId;
-  startGold: number;
   /** AI makes no decisions before this time (used on tutorial levels). */
   aiStartDelayMs?: number;
 }
@@ -48,7 +47,6 @@ export interface LevelData {
   enemy: EnemyParams;
   /** Second enemy (GDD 3.2, three sides); required when the level has 'enemy2' nodes. */
   enemy2?: EnemyParams;
-  playerStartGold: number;
   /**
    * Boss mechanic of 10th levels (GDD 4.1): 'mage' (no params; the tower is the enemy capital), 'dragon' (no params)
    * or 'citadel' ({ nodeId }: the enemy citadel).
@@ -80,7 +78,7 @@ export const LEVEL_LIMITS = {
 
 const SIZES: readonly NodeSize[] = ['small', 'medium', 'large'];
 const OWNERS: readonly LevelOwner[] = ['player', 'enemy', 'enemy2', 'neutral'];
-const BUILDINGS: readonly BuildingType[] = ['mine', 'barracks', 'tower'];
+const BUILDINGS: readonly BuildingType[] = ['barracks', 'tower'];
 
 export type ValidationResult = { ok: true; level: LevelData } | { ok: false; errors: string[] };
 
@@ -102,7 +100,6 @@ export function validateLevel(data: unknown): ValidationResult {
   if (id === '?') at('id must be a non-empty string');
   if (!isInt(data.chapter) || data.chapter < 0) at('chapter must be an integer >= 0');
   if (!isInt(data.index) || data.index < 1) at('index must be an integer >= 1');
-  if (!isNum(data.playerStartGold) || data.playerStartGold < 0) at('playerStartGold must be >= 0');
   if (data.tutorial !== undefined && typeof data.tutorial !== 'string') at('tutorial must be a string');
   if (data.starTimeSec !== undefined && (!isNum(data.starTimeSec) || data.starTimeSec <= 0)) at('starTimeSec must be > 0');
 
@@ -131,7 +128,6 @@ export function validateLevel(data: unknown): ValidationResult {
     ) {
       at('enemy.aggression must be in 0..1');
     }
-    if (!isNum(enemy.startGold) || enemy.startGold < 0) at('enemy.startGold must be >= 0');
     if (enemy.aiStartDelayMs !== undefined && (!isNum(enemy.aiStartDelayMs) || enemy.aiStartDelayMs < 0)) {
       at('enemy.aiStartDelayMs must be >= 0');
     }
@@ -158,18 +154,13 @@ export function validateLevel(data: unknown): ValidationResult {
     if (!SIZES.includes(n.size as NodeSize)) at(`${where}: bad size`);
     if (!OWNERS.includes(n.owner as LevelOwner)) at(`${where}: bad owner`);
     if (!isNum(n.troops) || n.troops < 0) at(`${where}: troops must be >= 0`);
-    if (typeof n.hasGoldVein !== 'boolean') at(`${where}: hasGoldVein must be boolean`);
     if (n.building !== null) {
       const b = n.building;
-      if (!isObject(b) || !BUILDINGS.includes(b.type as BuildingType) || ![1, 2, 3].includes(b.level as number)) {
-        at(`${where}: bad building`);
-      } else if (b.type === 'mine' && n.hasGoldVein !== true) {
-        at(`${where}: mine without gold vein`);
-      }
+      // Only the type: buildings have one level (stale `level` fields are an error, not ignored).
+      if (!isObject(b) || !BUILDINGS.includes(b.type as BuildingType) || Object.keys(b).length !== 1) at(`${where}: bad building`);
     }
     if (n.kind !== undefined && !NODE_KINDS.includes(n.kind as NodeKind)) at(`${where}: bad kind`);
-    if ((n.kind === 'chest' || n.kind === 'bandits') && n.owner !== 'neutral') at(`${where}: ${String(n.kind)} must start neutral`);
-    if (n.kind === 'temple' && n.building !== null) at(`${where}: temple cannot have a building`);
+    if (n.kind === 'bandits' && n.owner !== 'neutral') at(`${where}: bandits must start neutral`);
     if ((n.kind === 'portal') !== (n.portalPair !== undefined)) at(`${where}: portal needs portalPair and vice versa`);
     if (n.portalPair !== undefined && (typeof n.portalPair !== 'string' || !n.portalPair)) at(`${where}: bad portalPair`);
     if (n.capital !== undefined) {

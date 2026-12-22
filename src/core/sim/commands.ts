@@ -1,10 +1,10 @@
-import { ARMY, BUILDINGS, type BuildingType, type SpellId } from '../../config/balance';
+import { ARMY, type SpellId } from '../../config/balance';
 import { armyPath } from './pathfinding';
 import { fireballKill, reinforcementTroops, shieldTicks, spellCooldownMs, spellCost } from './spells';
 import { markAttacked } from './combat';
 import { startStream } from './stream';
 import { visibleTroops } from './troops';
-import { isAttacked, isRival, type BuildingLevel, type Side, type StreamState, type World } from './World';
+import { isAttacked, isRival, type Side, type StreamState, type World } from './World';
 
 export { visibleTroops };
 
@@ -23,19 +23,6 @@ export interface SendArmy {
   mode?: SendMode;
 }
 
-export interface Build {
-  type: 'build';
-  side: Side;
-  nodeId: string;
-  building: BuildingType;
-}
-
-export interface Upgrade {
-  type: 'upgrade';
-  side: Side;
-  nodeId: string;
-}
-
 export interface CastSpell {
   type: 'cast';
   side: Side;
@@ -43,8 +30,8 @@ export interface CastSpell {
   nodeId: string;
 }
 
-/** Multi-node sends are expressed as several SendArmy commands. */
-export type Command = SendArmy | Build | Upgrade | CastSpell;
+/** Multi-node sends are expressed as several SendArmy commands. Nobody builds (GDD 3.4): buildings come with the level. */
+export type Command = SendArmy | CastSpell;
 
 export type RejectReason =
   | 'gameOver'
@@ -54,12 +41,7 @@ export type RejectReason =
   | 'notEnoughTroops'
   | 'underAttack'
   | 'noPath'
-  | 'occupied'
-  | 'noGoldVein'
-  | 'notBuildable'
-  | 'noBuilding'
-  | 'maxLevel'
-  | 'notEnoughGold'
+  | 'notEnoughPoints'
   | 'spellLocked'
   | 'cooldown'
   | 'invalidTarget';
@@ -79,12 +61,6 @@ export function shareOf(troops: number, share: number): number {
   return Math.min(visible - 1, Math.max(ARMY.minSend, Math.floor(visible * share)));
 }
 
-/** Cost to build (no building yet) or to upgrade to the next level; null if already max level. */
-export function buildCost(level: BuildingLevel | 0): number | null {
-  if (level >= BUILDINGS.maxLevel) return null;
-  return BUILDINGS.cost[level as 0 | 1 | 2];
-}
-
 /** Returns why the command is invalid, or null if it can be applied. */
 export function validate(world: World, cmd: Command): RejectReason | null {
   if (world.winner) return 'gameOver';
@@ -102,26 +78,6 @@ export function validate(world: World, cmd: Command): RejectReason | null {
       if (!armyPath(world, cmd.side, cmd.from, cmd.to)) return 'noPath';
       return null;
     }
-    case 'build': {
-      const node = world.nodes[cmd.nodeId];
-      if (!node) return 'unknownNode';
-      if (node.owner !== cmd.side) return 'notOwner';
-      if (node.kind === 'temple') return 'notBuildable';
-      if (node.building) return 'occupied';
-      if (cmd.building === 'mine' && !node.hasGoldVein) return 'noGoldVein';
-      if (side.gold < buildCost(0)!) return 'notEnoughGold';
-      return null;
-    }
-    case 'upgrade': {
-      const node = world.nodes[cmd.nodeId];
-      if (!node) return 'unknownNode';
-      if (node.owner !== cmd.side) return 'notOwner';
-      if (!node.building) return 'noBuilding';
-      const cost = buildCost(node.building.level);
-      if (cost === null) return 'maxLevel';
-      if (side.gold < cost) return 'notEnoughGold';
-      return null;
-    }
     case 'cast': {
       const node = world.nodes[cmd.nodeId];
       if (!node) return 'unknownNode';
@@ -131,14 +87,14 @@ export function validate(world: World, cmd: Command): RejectReason | null {
       // TODO(design): can fireball target neutral nodes? GDD says "enemy node", so not for now.
       const valid = cmd.spell === 'fireball' ? isRival(cmd.side, node.owner) && node.shieldTicks <= 0 : node.owner === cmd.side;
       if (!valid) return 'invalidTarget';
-      if (side.gold < spellCost(cmd.spell)) return 'notEnoughGold';
+      if (side.points < spellCost(cmd.spell)) return 'notEnoughPoints';
       return null;
     }
   }
 }
 
 /**
- * Applies a command that already passed `validate`. Returns the created stream for sends: 75% (or 50% for the AI
+ * Applies a command that already passed `validate`. Returns the created stream for sends: all but one (or 50% for the AI
  * pull) of the garrison now, leaving one by one (GDD 3.6); a node's unfinished stream is replaced.
  */
 export function apply(world: World, cmd: Command): StreamState | null {
@@ -151,20 +107,9 @@ export function apply(world: World, cmd: Command): StreamState | null {
       const count = sendAmount(from.troops, cmd.mode);
       return startStream(world, cmd.side, cmd.from, armyPath(world, cmd.side, cmd.from, cmd.to)!, count);
     }
-    case 'build': {
-      side.gold -= buildCost(0)!;
-      world.nodes[cmd.nodeId]!.building = { type: cmd.building, level: 1 };
-      return null;
-    }
-    case 'upgrade': {
-      const building = world.nodes[cmd.nodeId]!.building!;
-      side.gold -= buildCost(building.level)!;
-      building.level = (building.level + 1) as BuildingLevel;
-      return null;
-    }
     case 'cast': {
       const node = world.nodes[cmd.nodeId]!;
-      side.gold -= spellCost(cmd.spell);
+      side.points -= spellCost(cmd.spell);
       side.spellCooldowns[cmd.spell] = spellCooldownMs(cmd.spell, side.modifiers);
       if (cmd.spell === 'fireball') {
         node.troops -= fireballKill(node.troops, side.modifiers);

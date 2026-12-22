@@ -14,10 +14,13 @@ describe('balance config', () => {
     for (const [path, n] of numbers(balance)) expect(Number.isFinite(n), path).toBe(true);
   });
 
-  it('all numbers are positive except cooldown reductions (leader presets are checked below)', () => {
+  it('all numbers are positive except cooldown reductions and the start points (leader presets are checked below)', () => {
     for (const [path, n] of numbers(balance)) {
       if (path.startsWith('LEADERS.')) continue;
-      if (path.endsWith('cooldownSec') && path.includes('SPELL_UPGRADES')) {
+      // A battle starts with no spell points (GDD 3.7).
+      if (path === 'SPELL_POINTS.start') {
+        expect(n, path).toBe(0);
+      } else if (path.endsWith('cooldownSec') && path.includes('SPELL_UPGRADES')) {
         expect(n, path).toBeLessThan(0);
       } else {
         expect(n, path).toBeGreaterThan(0);
@@ -30,24 +33,22 @@ describe('balance config', () => {
       expect(preset.aggression, id).toBeGreaterThanOrEqual(0);
       expect(preset.aggression, id).toBeLessThanOrEqual(1);
       expect(preset.thinkMs, id).toBeGreaterThan(0);
-      for (const key of ['buildReserve', 'retaliateMs', 'attackAfterMs', 'weakenedBonus'] as const) {
+      for (const key of ['retaliateMs', 'attackAfterMs', 'weakenedBonus'] as const) {
         expect(preset[key], `${id}.${key}`).toBeGreaterThanOrEqual(0);
       }
     }
   });
 
-  it('per-level building tables have 3 levels and grow', () => {
-    const tables = [
-      balance.BUILDINGS.cost,
-      balance.BUILDINGS.mine.extraGoldPerSec,
-      balance.BUILDINGS.barracks.productionMult,
-      balance.BUILDINGS.barracks.extraCapacity,
-      balance.BUILDINGS.tower.shotsPerSec,
-    ];
-    for (const table of tables) {
-      expect(table).toHaveLength(3);
-      expect(table[0]).toBeLessThan(table[1]);
-      expect(table[1]).toBeLessThan(table[2]);
+  it('buildings have one level, with the numbers of the former level 2 (GDD 3.4)', () => {
+    expect(balance.BUILDINGS.barracks.productionMult).toBe(2);
+    expect(balance.BUILDINGS.barracks.extraCapacity).toBe(20);
+    expect(balance.BUILDINGS.tower.shotsPerSec).toBe(2);
+  });
+
+  it('every spell costs points that the flat income gathers within a minute', () => {
+    for (const id of balance.SPELL_IDS) {
+      expect(balance.SPELLS[id].cost, id).toBeGreaterThan(0);
+      expect(balance.SPELLS[id].cost / balance.SPELL_POINTS.perSec, id).toBeLessThanOrEqual(60);
     }
   });
 });

@@ -164,14 +164,14 @@ describe('permanent bonuses', () => {
   it('buying spends crystals and raises the level', () => {
     const p = defaultProgress();
     p.crystals = 120;
-    expect(buyBonus(p, 'goldIncome')).toBe('ok');
-    expect(buyBonus(p, 'goldIncome')).toBe('ok');
-    expect(p.bonuses.goldIncome).toBe(2);
+    expect(buyBonus(p, 'troopProduction')).toBe('ok');
+    expect(buyBonus(p, 'troopProduction')).toBe('ok');
+    expect(p.bonuses.troopProduction).toBe(2);
     expect(p.crystals).toBe(120 - 50 - 68);
-    expect(buyBonus(p, 'goldIncome')).toBe('notEnoughCrystals');
+    expect(buyBonus(p, 'troopProduction')).toBe('notEnoughCrystals');
     p.crystals = 1e6;
-    p.bonuses.goldIncome = BONUSES.maxLevel;
-    expect(buyBonus(p, 'goldIncome')).toBe('maxLevel');
+    p.bonuses.troopProduction = BONUSES.maxLevel;
+    expect(buyBonus(p, 'troopProduction')).toBe('maxLevel');
   });
 
   it('unit strength is not sold any more (1 unit = 1 unit), its level stays in the save', () => {
@@ -185,10 +185,9 @@ describe('permanent bonuses', () => {
 
   it('bonuses turn into battle modifiers', () => {
     const p = defaultProgress();
-    p.bonuses = { startArmy: 3, troopProduction: 5, goldIncome: 2, unitStrength: 4 };
+    p.bonuses = { startArmy: 3, troopProduction: 5, unitStrength: 4 };
     const m = modifiersFrom(p);
     expect(m.troopProductionMult).toBeCloseTo(1.2);
-    expect(m.goldIncomeMult).toBeCloseTo(1.1);
     // Unit strength is kept in the save but has no battle effect (GDD 4.3).
     expect(m).not.toHaveProperty('unitStrengthMult');
 

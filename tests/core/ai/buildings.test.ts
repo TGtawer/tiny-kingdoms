@@ -18,7 +18,7 @@ describe('AI values buildings (PLAYTEST-1 F-3: a captured building changes owner
         [
           node('E', 0.5, 0.2, { owner: 'enemy', size: 'large', troops: 30 }),
           node('A', 0.3, 0.6, { owner: 'player', troops: 4 }),
-          node('B', 0.7, 0.6, { owner: 'player', troops: 4, building: { type: 'barracks', level: 2 } }),
+          node('B', 0.7, 0.6, { owner: 'player', troops: 4, building: { type: 'barracks' } }),
           node('P', 0.5, 0.95, { owner: 'player', troops: 1 }),
         ],
         [
@@ -39,7 +39,7 @@ describe('AI values buildings (PLAYTEST-1 F-3: a captured building changes owner
         [
           node('P', 0.5, 0.95, { owner: 'player', troops: 1 }),
           node('A', 0.3, 0.6, { owner: 'enemy', troops: 1 }),
-          node('B', 0.7, 0.6, { owner: 'enemy', troops: 1, building: { type: 'tower', level: 1 } }),
+          node('B', 0.7, 0.6, { owner: 'enemy', troops: 1, building: { type: 'tower' } }),
           node('H', 0.5, 0.45, { owner: 'enemy', troops: 9 }),
         ],
         [

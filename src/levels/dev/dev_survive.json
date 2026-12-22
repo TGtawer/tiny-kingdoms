@@ -2,12 +2,10 @@
   "id": "dev_survive",
   "chapter": 0,
   "index": 3,
-  "playerStartGold": 20,
   "enemy": {
     "productionMult": 1.1,
     "aiThinkMs": 900,
-    "aggression": 0.9,
-    "startGold": 40
+    "aggression": 0.9
   },
   "nodes": [
     {
@@ -17,7 +15,6 @@
       "size": "large",
       "owner": "player",
       "troops": 13,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -28,7 +25,6 @@
       "size": "large",
       "owner": "enemy",
       "troops": 23,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -39,7 +35,6 @@
       "size": "large",
       "owner": "neutral",
       "troops": 9,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -49,7 +44,6 @@
       "size": "large",
       "owner": "neutral",
       "troops": 9,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -59,7 +53,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 5,
-      "hasGoldVein": true,
       "building": null
     },
     {
@@ -69,7 +62,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 5,
-      "hasGoldVein": true,
       "building": null
     },
     {
@@ -79,7 +71,6 @@
       "size": "large",
       "owner": "neutral",
       "troops": 8,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -89,7 +80,6 @@
       "size": "large",
       "owner": "neutral",
       "troops": 8,
-      "hasGoldVein": false,
       "building": null
     }
   ],

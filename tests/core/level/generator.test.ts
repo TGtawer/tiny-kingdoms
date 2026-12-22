@@ -8,11 +8,9 @@ const params = (seed: number, nodeCount: number): GeneratorParams => ({
   chapter: 1,
   index: 1,
   nodeCount,
-  enemy: { productionMult: 0.7, aiThinkMs: 2000, aggression: 0.3, startGold: 20 },
-  playerStartGold: 20,
+  enemy: { productionMult: 0.7, aiThinkMs: 2000, aggression: 0.3 },
   baseTroops: 20,
   neutralTroops: [4, 9],
-  goldVeinPairs: 1,
 });
 
 describe('generateLevel', () => {
@@ -37,7 +35,7 @@ describe('generateLevel', () => {
       const m = level.nodes.find((o) => Math.abs(o.x - (1 - n.x)) < 0.002 && Math.abs(o.y - (1 - n.y)) < 0.002);
       expect(m, n.id).toBeDefined();
       expect(m!.size).toBe(n.size);
-      expect(m!.hasGoldVein).toBe(n.hasGoldVein);
+
       if (n.owner === 'neutral') expect(m!.troops).toBe(n.troops);
     }
     expect(level.nodes.filter((n) => n.owner === 'player')).toHaveLength(1);

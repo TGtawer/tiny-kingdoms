@@ -2,12 +2,10 @@
   "id": "dev_contest",
   "chapter": 0,
   "index": 9,
-  "playerStartGold": 0,
   "enemy": {
     "productionMult": 1,
     "aiThinkMs": 1000,
-    "aggression": 1,
-    "startGold": 0
+    "aggression": 1
   },
   "nodes": [
     {
@@ -17,7 +15,6 @@
       "size": "large",
       "owner": "player",
       "troops": 52,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -28,7 +25,6 @@
       "size": "large",
       "owner": "player",
       "troops": 52,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -38,7 +34,6 @@
       "size": "small",
       "owner": "neutral",
       "troops": 1,
-      "hasGoldVein": false,
       "building": null
     },
     {
@@ -48,7 +43,6 @@
       "size": "large",
       "owner": "enemy",
       "troops": 52,
-      "hasGoldVein": false,
       "building": null,
       "capital": true
     },
@@ -59,7 +53,6 @@
       "size": "large",
       "owner": "enemy",
       "troops": 52,
-      "hasGoldVein": false,
       "building": null
     }
   ],

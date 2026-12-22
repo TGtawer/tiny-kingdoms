@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { DRAGON, ECONOMY, MAGE, SPEED_UP, TICK_MS, type BuildingType, type SpellId } from '../config/balance';
+import { DRAGON, MAGE, SPEED_UP, TICK_MS, type SpellId } from '../config/balance';
 import { CAPTURE_FX, COLORS, DEV_TOOLS, DRAG_THRESHOLD_PX, FX_COLORS, HAPTICS, HUD, INFO_LABEL_MS, INTRO_CARD, MAGE_FX, MAX_FRAME_DELTA_MS, MUSIC, SHOW_LEADER_INTRO, SPARK_FX, UNITS_FX, VICTORY_FX, type JingleId } from '../config/game';
 import { battleTrack, resultJingle } from '../core/audio/playlist';
 import { aiParamsFromLevel, aiStep, createAi, type AiState } from '../core/ai/EnemyAI';
@@ -32,13 +32,12 @@ import { activeSpell, claimableSpell, grantWinSpells } from '../core/meta/spellb
 import { bestStars, recordStars, starChecks, starTimeSec, type StarChecks } from '../core/meta/stars';
 import { isCompleted } from '../core/meta/Progress';
 import { defeatTip } from '../core/meta/tips';
-import { featureLevel, isFeatureAvailable, isGoldVisible, isLearned, learnByBuilding } from '../core/meta/unlocks';
+
 import { playerSetupFrom } from '../core/meta/upgrades';
-import { ALL_LEVELS, CONTEST_LEVEL, FIRST_LEVEL, getLevel, nextLevel, STRESS_LEVEL, TUTORIALS } from '../levels';
+import { CONTEST_LEVEL, FIRST_LEVEL, getLevel, nextLevel, STRESS_LEVEL, TUTORIALS } from '../levels';
 import type { Platform } from '../platform/Platform';
 import { TutorialView } from '../view/TutorialView';
-import { BuildMenu, type BuildChoice } from '../view/BuildMenu';
-import { explosion, floatText, goldFloat, pop, ringBurst } from '../view/effects';
+import { explosion, floatText, pop, ringBurst } from '../view/effects';
 import { FieldLayout, fieldArea, px, textStyle } from '../view/layout';
 import { drawMagePicture, NodeView, type Highlight } from '../view/NodeView';
 import { showIntroCard } from '../view/introCard';
@@ -158,7 +157,7 @@ export class BattleScene extends Phaser.Scene {
   /** Short info label for a special node (shown on tap). */
   private infoLabel: Phaser.GameObjects.Container | null = null;
   /** Battle facts for the star rating and the defeat tip. */
-  private stats = { lostOwnNode: false, builtBarracks: false, builtMine: false, hadVeinWithoutMine: false };
+  private stats = { lostOwnNode: false };
   /** After a win: what the chapter map animates when the player goes there from the result panel (V-3). */
   private mapReveal: MapReveal | null = null;
   /** Spells this win gave (TUTORIAL.md T-3), for the result panel. */
@@ -172,9 +171,7 @@ export class BattleScene extends Phaser.Scene {
   private accumulator = 0;
   private paused = false;
   private ended = false;
-  /** Own node whose build menu is open (sends are swipe-only, there is no tap-to-send selection). */
-  private selected: string | null = null;
-  private menu: BuildMenu | null = null;
+
   /** The settings panel over the pause panel, if open. */
   private settingsPanel: SettingsPanel | null = null;
   private drag: DragState | null = null;
@@ -211,8 +208,6 @@ export class BattleScene extends Phaser.Scene {
     this.accumulator = 0;
     this.paused = false;
     this.ended = false;
-    this.selected = null;
-    this.menu = null;
     this.settingsPanel = null;
     this.drag = null;
     this.armed = null;
@@ -220,7 +215,7 @@ export class BattleScene extends Phaser.Scene {
     this.speed = 1;
     this.fx = !(import.meta.env.DEV && perfFlag('nofx'));
     this.infoLabel = null;
-    this.stats = { lostOwnNode: false, builtBarracks: false, builtMine: false, hadVeinWithoutMine: false };
+    this.stats = { lostOwnNode: false };
     this.mapReveal = null;
     this.newSpells = [];
 
@@ -280,8 +275,7 @@ export class BattleScene extends Phaser.Scene {
     });
     // The victory panel's star and crystal textures, baked now rather than on the frame the panel opens (PF-7).
     this.hud.prebakeResultIcons();
-    // Gold stays hidden until there is something to spend it on (TUTORIAL.md T-3); it is still earned.
-    this.hud.setGoldVisible(isGoldVisible(this.level.id, getStore(this).progress, ALL_LEVELS));
+
     this.tutorialView = this.tutorial ? new TutorialView(this) : null;
 
     this.relayout();
@@ -360,7 +354,6 @@ export class BattleScene extends Phaser.Scene {
       node: (id) => this.nodeViews.get(id) ?? null,
       ui: (anchor) => this.hud.anchor(anchor),
       bossTarget: () => (this.world.boss && 'targetId' in this.world.boss ? this.world.boss.targetId : null),
-      build: (type) => this.menu?.buttonPosition(type) ?? null,
     });
   }
 
@@ -382,11 +375,6 @@ export class BattleScene extends Phaser.Scene {
     const events = step(this.world, commands);
     for (const event of events) this.handleEvent(event);
     this.showNoPath(events);
-    if (!this.stats.hadVeinWithoutMine) {
-      this.stats.hadVeinWithoutMine = Object.values(this.world.nodes).some(
-        (n) => n.owner === 'player' && n.hasGoldVein && n.building?.type !== 'mine',
-      );
-    }
 
     if (this.tutorial && !this.ended && advanceTutorial(this.tutorial, this.world, events, this.uiEvents)) {
       this.tutorialView?.show(currentStep(this.tutorial));
@@ -400,22 +388,6 @@ export class BattleScene extends Phaser.Scene {
         const cmd = event.command;
         if (cmd.type === 'send' && event.streamId !== undefined) {
           if (cmd.side === 'player') playSfx('send');
-        } else if (cmd.type === 'build' || cmd.type === 'upgrade') {
-          if (cmd.side === 'player') {
-            playSfx('build');
-            if (cmd.type === 'build' && cmd.building === 'barracks') this.stats.builtBarracks = true;
-            if (cmd.type === 'build' && cmd.building === 'mine') this.stats.builtMine = true;
-            // Built on its lesson: open in every battle from now on, saved at once (F-5).
-            if (cmd.type === 'build' && learnByBuilding(getStore(this).progress, cmd.building, this.level.id)) {
-              getStore(this).commit();
-              getStore(this).flush();
-            }
-          }
-          // A new tower draws its zone on the roads (TW-3).
-          if (cmd.type === 'build' && cmd.building === 'tower') this.groundDirty = true;
-          const view = this.nodeViews.get(cmd.nodeId)!;
-          pop(this, view);
-          ringBurst(this, view.x, view.y, view.radius, COLORS.gold);
         } else if (cmd.type === 'cast') {
           const view = this.nodeViews.get(cmd.nodeId)!;
           if (cmd.spell === 'fireball') {
@@ -435,10 +407,9 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'arrived': {
         const view = this.nodeViews.get(event.nodeId)!;
-        // Gold for a chest or a neutral node (F-4): a "+N" with a coin, only while the gold counter is shown.
-        if (event.captureGold > 0 && event.owner === 'player' && this.hud.isGoldVisible) {
-          goldFloat(this, view.x, view.y - view.radius * 1.4, t('battle.captureGold', { gold: event.captureGold }));
-          if (event.captureGold > ECONOMY.neutralCaptureGold) ringBurst(this, view.x, view.y, view.radius * 1.2, COLORS.gold);
+        // Spell points for a neutral node (GDD 3.7): a "+N", only when the player has a spell in this battle.
+        if (event.capturePoints > 0 && event.owner === 'player' && this.hud.hasSpellBar) {
+          floatText(this, view.x, view.y - view.radius * 1.4, t('battle.capturePoints', { points: event.capturePoints }), COLORS.gold);
         }
         if (event.outcome === 'shielded') {
           ringBurst(this, view.x, view.y, view.radius * 1.3, COLORS.shield);
@@ -446,7 +417,6 @@ export class BattleScene extends Phaser.Scene {
         if (event.outcome === 'captured') {
           // The pop, sound and vibration wait for the node to show its new owner (F-2: no crackle on a ping-pong).
           const owner = this.world.nodes[event.nodeId]!.owner;
-          if (this.selected === event.nodeId) this.deselect();
           if (this.ownersBefore.get(event.nodeId) === 'player' && owner !== 'player') this.stats.lostOwnNode = true;
           // The recolor wave starts on the side the capturing unit came from (FX-7).
           if (owner === 'player') {
@@ -568,7 +538,6 @@ export class BattleScene extends Phaser.Scene {
 
   private endBattle(winner: Side, reason: OutcomeReason): void {
     this.ended = true;
-    this.deselect();
     this.drag = null;
     this.armed = null;
     this.platform.gameplayStop();
@@ -627,12 +596,7 @@ export class BattleScene extends Phaser.Scene {
     const total = getStore(this).progress.crystals;
     if (winner !== 'player') {
       const progress = getStore(this).progress;
-      // Tips only suggest what the player has learned or opened (F-5).
-      const tip = defeatTip(this.stats, progress, {
-        barracks: isLearned(progress, 'barracks'),
-        mine: isLearned(progress, 'mine'),
-        upgrades: isFeatureAvailable('upgrades', this.level.id, progress, ALL_LEVELS),
-      });
+      const tip = defeatTip(progress);
       const buttons = [replay, toMap];
       if (tip === 'upgrades') {
         buttons.splice(1, 0, { label: t('menu.upgrades'), onClick: () => this.scene.start('UpgradesScene', { from: 'ChapterMapScene' }) });
@@ -710,12 +674,6 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** "Opens at level N" for a building the player has not been taught yet; null if it can be built. */
-  private buildingLock(type: BuildingType): string | null {
-    if (isFeatureAvailable(type, this.level.id, getStore(this).progress, ALL_LEVELS)) return null;
-    const at = featureLevel(type, ALL_LEVELS);
-    return at ? t('lock.atLevel', { index: at.index }) : t('lock.later');
-  }
 
   /** To the chapter map; after a win the map plays the level-open animation (not from the pause panel). */
   private toMap(): void {
@@ -729,7 +687,6 @@ export class BattleScene extends Phaser.Scene {
     const w = this.scale.width;
     const h = this.scale.height;
     this.cameras.main.setSize(w, h);
-    this.deselect();
 
     const nodes = Object.values(this.world.nodes);
     // The bottom bar is always reserved (spells and the build menu live there), and the hint bar stays
@@ -789,12 +746,8 @@ export class BattleScene extends Phaser.Scene {
     this.drawDragLines();
     this.drawSendBadge();
     this.drawGoal();
-    this.hud.update(world, 'player', this.armed);
+    this.hud.update(world, 'player', this.armed, this.time.now);
     this.syncSpeed();
-    if (this.menu) {
-      if (world.nodes[this.menu.nodeId]!.owner !== 'player') this.deselect();
-      else this.menu.refresh(world.sides.player.gold);
-    }
   }
 
   /** Dev counter, refreshed twice a second (a Text redraw per frame would cost more than the units). */
@@ -823,7 +776,6 @@ export class BattleScene extends Phaser.Scene {
       const hover = this.nodeAt(this.drag.x, this.drag.y);
       return hover?.id === node.id && this.drag.sources.some((s) => this.canReach(s, node.id)) ? 'target' : 'none';
     }
-    if (this.selected === node.id) return 'selected';
     return this.tutorialView?.highlightedNodes().includes(node.id) ? 'hint' : 'none';
   }
 
@@ -991,9 +943,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    // Sends are swipe-only: a tap on a foreign node only closes the menu (and labels special nodes, GDD 3.12).
-    if (this.menu && !this.ui({ type: 'deselect' })) return;
-    this.deselect();
+    // Sends are swipe-only: a tap on a foreign node only labels its building or kind (GDD 3.4, 3.12).
     if (node) this.showInfo(node);
   }
 
@@ -1004,8 +954,6 @@ export class BattleScene extends Phaser.Scene {
     drag.y = pointer.y;
     if (!drag.moved && Math.hypot(pointer.x - drag.startX, pointer.y - drag.startY) > px(DRAG_THRESHOLD_PX)) {
       drag.moved = true;
-      // A lesson's open build menu stays open (the swipe itself is refused on release).
-      if (isUiAllowed(this.tutorial, { type: 'deselect' })) this.deselect();
     }
     if (drag.moved) {
       // Sliding over more own nodes adds them as sources (multi-select).
@@ -1026,12 +974,8 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    // A tap on an own node opens its build menu; a second tap on the same node closes it.
-    if (this.selected === drag.downNode) {
-      if (this.ui({ type: 'deselect' })) this.deselect();
-    } else if (this.ui({ type: 'select', node: drag.downNode })) {
-      this.select(drag.downNode);
-    }
+    // Nobody builds (GDD 3.4): a tap on an own node only labels its building or kind.
+    this.showInfo(this.world.nodes[drag.downNode]!);
   }
 
   /** Asks the lesson gate about a tap or button; a refused one nudges the hint. */
@@ -1046,7 +990,7 @@ export class BattleScene extends Phaser.Scene {
     this.tutorialView?.nudge(this.time.now);
   }
 
-  /** The player's only way to send troops: a swipe, 75% from every source (GDD 3.5). */
+  /** The player's only way to send troops: a swipe, all but one from every source (GDD 3.5). */
   private sendFrom(sources: readonly string[], target: string): void {
     const real = sources.filter((s) => s !== target);
     if (real.length === 0) return;
@@ -1056,41 +1000,7 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  private select(nodeId: string): void {
-    this.deselect();
-    this.selected = nodeId;
-    this.uiEvents.push({ type: 'select', node: nodeId });
-    const node = this.world.nodes[nodeId]!;
-    this.showInfo(node);
-    // Temples hold no buildings: no build menu, the info label explains why.
-    if (node.kind === 'temple') return;
-    this.menu = new BuildMenu(
-      this,
-      this.world.nodes[nodeId]!,
-      (choice) => this.onBuild(nodeId, choice),
-      (type) => this.buildingLock(type),
-    ).setDepth(90);
-    this.menu.refresh(this.world.sides.player.gold);
-    this.hud.setSpellBarVisible(false);
-  }
 
-  private deselect(): void {
-    this.selected = null;
-    if (this.menu) {
-      this.menu.destroy();
-      this.menu = null;
-      this.hud.setSpellBarVisible(true);
-    }
-  }
-
-  private onBuild(nodeId: string, choice: BuildChoice): void {
-    const cmd: Command =
-      choice.kind === 'build' ? { type: 'build', side: 'player', nodeId, building: choice.building } : { type: 'upgrade', side: 'player', nodeId };
-    // On the lesson the other buttons don't work; the menu stays open for the right one.
-    if (!isCommandAllowed(this.tutorial, this.world, cmd)) return this.refused();
-    this.queue.push(cmd);
-    this.deselect();
-  }
 
   /**
    * A unit hit a node (docs/FX.md FX-2): the node squashes and flashes, its count jumps, an own node trembles; sparks
@@ -1184,13 +1094,23 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** Name and effect of a special node, above it for a few seconds. */
+  /**
+   * Name and effect of a special node or of a building, above the node for a few seconds (GDD 3.4, 3.12): the label
+   * is the only place that says what a building on the map does.
+   */
   private showInfo(node: NodeState): void {
     this.infoLabel?.destroy();
     this.infoLabel = null;
-    if (node.kind === 'normal') return;
+    const building = node.building;
+    const text =
+      node.kind !== 'normal'
+        ? `${t(`kind.${node.kind}`)}\n${t(`kind.${node.kind}.desc`)}`
+        : building
+          ? `${t(`building.${building.type}`)}\n${t(`building.${building.type}.desc`)}`
+          : null;
+    if (text === null) return;
     const view = this.nodeViews.get(node.id)!;
-    const label = hintLabel(this, `${t(`kind.${node.kind}`)}\n${t(`kind.${node.kind}.desc`)}`, 14).setDepth(95);
+    const label = hintLabel(this, text, 14).setDepth(95);
     // Above the node, inside the screen and below the top bar.
     const bottom = Math.max(view.y - view.radius * 1.5 - px(24), px(HUD.topBar) + label.height + px(4));
     label.setPosition(Math.min(Math.max(view.x, label.width / 2 + px(4)), this.scale.width - label.width / 2 - px(4)), bottom - label.height / 2);
@@ -1222,11 +1142,11 @@ export class BattleScene extends Phaser.Scene {
   // ---- Speed-up ---------------------------------------------------------------------------------
 
   /**
-   * The player is choosing: a tutorial step waits for them, the build menu is open, a swipe is being drawn,
+   * The player is choosing: a tutorial step waits for them, a swipe is being drawn,
    * or a spell is armed and waits for its target. The battle runs at SLOW_MO.speed meanwhile.
    */
   private isChoosing(): boolean {
-    return isTutorialSlow(this.tutorial) || this.menu !== null || this.drag !== null || this.armed !== null;
+    return isTutorialSlow(this.tutorial) || this.drag !== null || this.armed !== null;
   }
 
   /** The speed-up is offered only while the player holds more than SPEED_UP.unlockShare of all nodes. */
@@ -1249,7 +1169,6 @@ export class BattleScene extends Phaser.Scene {
   private toggleSpell(spell: SpellId): void {
     if (this.paused || this.ended) return;
     if (!this.ui({ type: 'spellSelect' })) return;
-    this.deselect();
     this.armed = this.armed === spell ? null : spell;
     if (this.armed) this.uiEvents.push({ type: 'spellSelect', spell });
   }
@@ -1259,7 +1178,6 @@ export class BattleScene extends Phaser.Scene {
   private pause(): void {
     if (this.paused || this.ended) return;
     this.paused = true;
-    this.deselect();
     this.drag = null;
     this.armed = null;
     this.platform.gameplayStop();
