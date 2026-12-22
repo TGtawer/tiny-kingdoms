@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { trackGameReady } from '../analytics/metrika';
 import { BONUSES, SPELLS, SPELL_UPGRADES, SPELL_IDS, type SpellId } from '../config/balance';
 import { COLORS, HUD } from '../config/game';
 import type { BonusId } from '../core/meta/Progress';
@@ -79,6 +80,7 @@ export class UpgradesScene extends Phaser.Scene {
     // Same track as the chapter map: map ↔ upgrades keeps playing from the same place.
     playMusic(mapTrack(audioFiles()));
     this.build();
+    trackGameReady('upgrades', getStore(this).progress.completed.length > 0);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.build, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.build, this));
   }

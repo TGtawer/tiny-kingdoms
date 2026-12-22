@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { initAnalytics } from './analytics/metrika';
 import { COLORS, MAX_DPR } from './config/game';
 import { resolveLangSetting } from './core/meta/settings';
 import { initI18n } from './i18n/i18n';
@@ -28,6 +29,7 @@ function hostSize(host: HTMLElement): { width: number; height: number } {
 }
 
 async function main(): Promise<void> {
+  initAnalytics();
   // TODO(stage-6): pick YandexPlatform when the SDK is available.
   const platform: Platform = new MockPlatform();
   await platform.init();

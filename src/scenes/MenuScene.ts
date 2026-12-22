@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { trackGameReady } from '../analytics/metrika';
 import { BUTTON_STYLE, COLORS, MENU_FOCUS, MENU_FX, MENU_LAYOUT, type MenuBannerId } from '../config/game';
 import { FEATURE_UNLOCKS } from '../config/balance';
 import { isMenuFocus } from '../core/meta/menuFocus';
@@ -56,6 +57,7 @@ export class MenuScene extends Phaser.Scene {
     // Back from a language change: everything in place at once, the panel open again.
     this.build(data.settingsOpen !== true);
     if (data.settingsOpen === true) this.openSettings();
+    trackGameReady('menu', getStore(this).progress.completed.length > 0);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
@@ -157,7 +159,7 @@ export class MenuScene extends Phaser.Scene {
     playSfx('click');
     this.time.delayedCall(MENU_FX.press.leaveMs, () => {
       if (id === 'play') {
-        const data: BattleSceneData = { levelId };
+        const data: BattleSceneData = { levelId, entrySource: 'menu' };
         this.scene.start('BattleScene', data);
       } else if (id === 'map') this.scene.start('ChapterMapScene');
       else this.scene.start('UpgradesScene', { from: 'MenuScene' });

@@ -1,4 +1,6 @@
 import * as Phaser from 'phaser';
+import type { BattleAttempt, EntrySource, ResultAction } from '../analytics/BattleAttempt';
+import { startBattleAttempt } from '../analytics/metrika';
 import { DRAGON, MAGE, SPEED_UP, TICK_MS, type SpellId } from '../config/balance';
 import { CAPTURE_FX, COLORS, DEV_TOOLS, DRAG_THRESHOLD_PX, FX_COLORS, HAPTICS, HUD, INFO_LABEL_MS, INTRO_CARD, MAGE_FX, MAX_FRAME_DELTA_MS, MUSIC, SHOW_LEADER_INTRO, SPARK_FX, UNITS_FX, VICTORY_FX, type JingleId } from '../config/game';
 import { battleTrack, resultJingle } from '../core/audio/playlist';
@@ -95,6 +97,7 @@ interface DragState {
 }
 
 export interface BattleSceneData {
+  entrySource?: EntrySource;
   levelId?: string;
 }
 
@@ -102,6 +105,8 @@ export interface BattleSceneData {
 export class BattleScene extends Phaser.Scene {
   private platform!: Platform;
   private level!: LevelData;
+  private attemptSource: EntrySource | undefined;
+  private attempt: BattleAttempt | null = null;
   private world!: World;
   private ai!: AiState;
   /** Second enemy (three-side levels), null otherwise. */
@@ -189,6 +194,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   init(data: BattleSceneData): void {
+    this.attemptSource = data.entrySource;
+    this.attempt = null;
     this.level = (data.levelId && getLevel(data.levelId)) || FIRST_LEVEL;
   }
 
@@ -337,6 +344,15 @@ export class BattleScene extends Phaser.Scene {
   override update(time: number, delta: number): void {
     if (import.meta.env.DEV) this.perfAutoEnd();
     if (!this.paused && !this.ended) {
+      if (this.attemptSource) {
+        this.attempt = startBattleAttempt({
+          levelId: this.level.id,
+          source: this.attemptSource,
+          tutorialActive: lessonActive(this.tutorial),
+          levelCompletedBefore: isCompleted(getStore(this).progress, this.level.id),
+        });
+        this.attemptSource = undefined;
+      }
       // While the player is choosing, the whole battle runs slowed down (sim/clock.ts);
       // the choice can end mid-frame, so the speed is re-read every tick.
       this.accumulator = runClock(
@@ -378,6 +394,7 @@ export class BattleScene extends Phaser.Scene {
 
     if (this.tutorial && !this.ended && advanceTutorial(this.tutorial, this.world, events, this.uiEvents)) {
       this.tutorialView?.show(currentStep(this.tutorial));
+      if (!lessonActive(this.tutorial)) this.attempt?.tutorialComplete();
     }
     this.uiEvents = [];
   }
@@ -387,7 +404,10 @@ export class BattleScene extends Phaser.Scene {
       case 'applied': {
         const cmd = event.command;
         if (cmd.type === 'send' && event.streamId !== undefined) {
-          if (cmd.side === 'player') playSfx('send');
+          if (cmd.side === 'player') {
+            this.attempt?.firstArmySent();
+            playSfx('send');
+          }
         } else if (cmd.type === 'cast') {
           const view = this.nodeViews.get(cmd.nodeId)!;
           if (cmd.spell === 'fireball') {
@@ -550,11 +570,13 @@ export class BattleScene extends Phaser.Scene {
     const previousStars = bestStars(store.progress, this.level.id);
     const reward = applyBattleResult(store.progress, this.level, winner === 'player' ? 'victory' : 'defeat');
     if (winner === 'player') this.newSpells = grantWinSpells(store.progress, this.level.id);
-    const stars = starChecks({ won: winner === 'player', timeMs: this.world.tick * TICK_MS, lostOwnNode: this.stats.lostOwnNode }, this.level);
+    const gameplayMs = this.world.tick * TICK_MS;
+    const stars = starChecks({ won: winner === 'player', timeMs: gameplayMs, lostOwnNode: this.stats.lostOwnNode }, this.level);
     const starCount = stars.filter(Boolean).length;
     recordStars(store.progress, this.level.id, starCount);
     store.commit();
     this.mapReveal = winner === 'player' ? { levelId: this.level.id, stars: starCount, previousStars, unlocked: firstWin } : null;
+    this.attempt?.result(winner === 'player' ? 'win' : 'loss', reason, starCount, gameplayMs);
 
     // The music fades out; the jingle comes with the result panel. Without a jingle the synth effect plays now.
     const won = winner === 'player';
@@ -591,15 +613,18 @@ export class BattleScene extends Phaser.Scene {
   private showResult(winner: Side, reason: OutcomeReason, crystals: number, checks: StarChecks): void {
     // Which goal was met (or why the battle was lost), plus the defeat tip.
     const why = t(`goal.reason.${reason}`);
-    const replay = { label: t('result.playAgain'), onClick: () => this.scene.restart({ levelId: this.level.id }) };
-    const toMap = { label: t('result.toMap'), onClick: () => this.toMap() };
+    const replay = { label: t('result.playAgain'), onClick: this.resultAction('retry', () => this.restartBattle(this.level.id, 'retry')) };
+    const toMap = { label: t('result.toMap'), onClick: this.resultAction('map', () => this.toMap()) };
     const total = getStore(this).progress.crystals;
     if (winner !== 'player') {
       const progress = getStore(this).progress;
       const tip = defeatTip(progress);
       const buttons = [replay, toMap];
       if (tip === 'upgrades') {
-        buttons.splice(1, 0, { label: t('menu.upgrades'), onClick: () => this.scene.start('UpgradesScene', { from: 'ChapterMapScene' }) });
+        buttons.splice(1, 0, {
+          label: t('menu.upgrades'),
+          onClick: this.resultAction('upgrades', () => this.scene.start('UpgradesScene', { from: 'ChapterMapScene' })),
+        });
       }
       this.hud.showResult(t('result.defeat'), false, crystals, total, buttons, { tip: tip ? `${why}\n${t(`tip.${tip}`)}` : why });
       return;
@@ -621,7 +646,13 @@ export class BattleScene extends Phaser.Scene {
     if (next) {
       this.hud.showResult(t('result.victory'), true, crystals, total, [
         // After the first win on level 6 "Next" goes to the map, where the Upgrades tour starts (TUTORIAL.md T-6).
-        { label: t('result.next'), onClick: () => (tourStep(getStore(this).progress) !== null ? this.toMap() : this.scene.restart({ levelId: next.id })) },
+        {
+          label: t('result.next'),
+          onClick: this.resultAction('next', () => {
+            if (tourStep(getStore(this).progress) !== null) this.toMap();
+            else this.restartBattle(next.id, 'next');
+          }),
+        },
         replay,
         toMap,
       ], extras);
@@ -674,6 +705,18 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+
+  private restartBattle(levelId: string, entrySource: EntrySource): void {
+    const data: BattleSceneData = { levelId, entrySource };
+    this.scene.restart(data);
+  }
+
+  private resultAction(action: ResultAction, transition: () => void): () => void {
+    return () => {
+      this.attempt?.resultAction(action);
+      transition();
+    };
+  }
 
   /** To the chapter map; after a win the map plays the level-open animation (not from the pause panel). */
   private toMap(): void {
@@ -1184,8 +1227,14 @@ export class BattleScene extends Phaser.Scene {
     // Leaving mid-battle counts as nothing: no reward and no defeat consolation.
     this.hud.showPause(
       () => this.resume(),
-      () => this.scene.restart({ levelId: this.level.id }),
-      () => this.toMap(),
+      () => {
+        this.trackBattleExit('restart');
+        this.restartBattle(this.level.id, 'restart');
+      },
+      () => {
+        this.trackBattleExit('map');
+        this.toMap();
+      },
       () => this.openSettings(),
     );
     setMusicDucked(true);
@@ -1196,6 +1245,11 @@ export class BattleScene extends Phaser.Scene {
     this.hud.hideOverlay();
     setMusicDucked(false);
     this.platform.gameplayStart();
+  }
+
+  private trackBattleExit(action: 'map' | 'restart'): void {
+    const step = this.tutorial ? this.tutorial.index + 1 : undefined;
+    this.attempt?.exit(action, step);
   }
 
   /** Tab hidden: show the pause panel, so the player comes back to a paused battle. */
