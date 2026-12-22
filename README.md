@@ -28,4 +28,4 @@ npm run dev
 
 Открой адрес, который покажет Vite. Для проверок используй `npm run lint` и `npm run test`. Команда `npm run build` собирает игру в `dist/`.
 
-История изменений – в [CHANGELOG.md](CHANGELOG.md). Задания курса – в [docs/HOMEWORK.md](docs/HOMEWORK.md).
+История изменений – в [CHANGELOG.md](CHANGELOG.md). Задания курса – в [homework/HOMEWORK.md](homework/HOMEWORK.md).
