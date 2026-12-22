@@ -24,8 +24,8 @@ export function aiParamsFromLevel(enemy: EnemyParams, goal?: Goal, playerCapital
   // Goals give the enemy something to go for: deny the node to hold, take the player's capital.
   const goalTargets = goal?.type === 'hold' ? [goal.nodeId] : goal?.type === 'capital' && playerCapital ? [playerCapital] : [];
   return {
-    thinkMs: enemy.aiThinkMs ?? preset?.thinkMs ?? 1500,
-    aggression: enemy.aggression ?? preset?.aggression ?? 0.5,
+    thinkMs: enemy.aiThinkMs ?? preset?.thinkMs ?? AI.defaultThinkMs,
+    aggression: enemy.aggression ?? preset?.aggression ?? AI.defaultAggression,
     startDelayMs: enemy.aiStartDelayMs ?? 0,
     ...(enemy.leader ? { leader: enemy.leader } : {}),
     ...(goalTargets.length ? { goalTargets } : {}),
@@ -54,7 +54,7 @@ export interface AiState {
   side: Side;
   params: AiParams;
   nextThinkTick: number;
-  /** Troops per node, sampled once a second, newest last (for "recently weakened"). */
+  /** Troops per node sampled at regular intervals, newest last (for "recently weakened"). */
   snapshots: Array<Record<string, number>>;
   /** Last tick a hostile army was heading to one of our nodes (for counter-attacks). */
   lastAttackedTick: number;
@@ -72,7 +72,8 @@ export function createAi(side: Side, params: AiParams): AiState {
   };
 }
 
-const SNAPSHOT_TICKS = Math.round(1000 / TICK_MS);
+const SNAPSHOT_TICKS = Math.max(1, Math.round(AI.weakenedSampleMs / TICK_MS));
+const MAX_SNAPSHOTS = Math.ceil((AI.weakenedWindowSec * 1000) / (SNAPSHOT_TICKS * TICK_MS));
 
 /**
  * How many troops the node lost compared to its maximum over the snapshots; counts only a drop of at least
@@ -106,7 +107,7 @@ function observe(world: World, ai: AiState): void {
   const snap: Record<string, number> = {};
   for (const n of Object.values(world.nodes)) snap[n.id] = n.troops;
   ai.snapshots.push(snap);
-  if (ai.snapshots.length > AI.weakenedWindowSec) ai.snapshots.shift();
+  if (ai.snapshots.length > MAX_SNAPSHOTS) ai.snapshots.shift();
 }
 
 /**

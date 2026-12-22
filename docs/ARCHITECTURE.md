@@ -10,7 +10,7 @@
 src/
   main.ts                 # точка входа: init платформы → запуск Phaser
   config/
-    balance.ts            # ВСЕ числа баланса
+    balance.ts            # экспорт общих настроек из homework2/balance.ts
     game.ts               # размеры, цвета, константы рендера
   core/                   # чистая логика, без Phaser
     sim/
