@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { trackGameReady } from '../analytics/metrika';
 import { FEATURE_UNLOCKS } from '../config/balance';
 import { COLORS, DRAG_THRESHOLD_PX, HUD, MAP, MAP_FX } from '../config/game';
 import { mapTrack } from '../core/audio/playlist';
@@ -100,6 +101,7 @@ export class ChapterMapScene extends Phaser.Scene {
     playMusic(mapTrack(audioFiles()));
     this.build();
     if (this.reveal) this.startReveal(this.reveal);
+    trackGameReady('map', getStore(this).progress.completed.length > 0);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onDown, this);
     this.input.on(Phaser.Input.Events.POINTER_MOVE, this.onMove, this);
@@ -336,7 +338,7 @@ export class ChapterMapScene extends Phaser.Scene {
       container.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => {
         // A press that turned into a scroll is not a tap.
         if (this.drag && this.drag.travelled > px(DRAG_THRESHOLD_PX)) return;
-        this.scene.start('BattleScene', { levelId: level.id });
+        this.scene.start('BattleScene', { levelId: level.id, entrySource: 'map' });
       });
     }
     const parts = { container, check, stars, lock };
