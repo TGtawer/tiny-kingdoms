@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1060" viewBox="0 0 1600 1060" role="img" aria-labelledby="title desc" xml:lang="ru">
+  <title id="title">Архитектура Tiny Kingdoms</title>
+  <desc id="desc">Меню или карта открывают BattleScene. Сцена собирает команды игрока и ИИ, вызывает step и передаёт состояние боя на отрисовку. Симуляция меняет World, а ИИ обновляет свою память и состояние генератора случайных чисел. В конце боя и при прокачке функции метаигры меняют Progress. SaveStore записывает прогресс и настройки в браузер.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #172f49 }
+      .title { font-size: 35px; font-weight: 700 }
+      .heading { font-size: 25px; font-weight: 700 }
+      .body { font-size: 20px; fill: #344e65 }
+      .code { font: 18px Consolas, "Liberation Mono", monospace; fill: #34587c }
+      .label { font-size: 18px; font-weight: 600; text-anchor: middle; fill: #24599e }
+      .key { font-size: 18px; font-weight: 600 }
+      .node { fill: #ffffff; stroke: #c4d2e0; stroke-width: 1.8 }
+      .state { fill: #fff5e7; stroke: #dc923f; stroke-width: 2 }
+      .call, .data, .write { fill: none; stroke-width: 3; stroke-linejoin: round }
+      .call { stroke: #3264ad; marker-end: url(#arrow) }
+      .data { stroke: #08776f; stroke-dasharray: 8 5; marker-end: url(#return) }
+      .write { stroke: #bc580f; stroke-width: 4; marker-end: url(#change) }
+      .read { fill: #066e67 }
+      .edit { fill: #9c460c }
+      .light { fill: #ffffff }
+      .soft { fill: #d3e6ff }
+    </style>
+    <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto">
+      <path d="M0 0 13 7 0 14Z" fill="#3264ad"/>
+    </marker>
+    <marker id="return" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto">
+      <path d="M1 1 11 7 1 13" fill="none" stroke="#08776f" stroke-width="2.8"/>
+    </marker>
+    <marker id="change" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto">
+      <path d="M0 0 15 8 0 16Z" fill="#bc580f"/>
+    </marker>
+    <g id="database" fill="none" stroke="#a64d10" stroke-width="2.5">
+      <ellipse cx="14" cy="5" rx="13" ry="4.5"/>
+      <path d="M1 5V24C1 30 27 30 27 24V5M1 14C1 20 27 20 27 14"/>
+    </g>
+  </defs>
+  <rect width="1600" height="1060" fill="#f3f7fb"/>
+  <g transform="translate(48 26)">
+    <rect width="52" height="52" rx="13" fill="#173c67"/>
+    <path d="M10 15H17V21H22V10H30V21H35V15H42V27L39 30V42H30V36A4 4 0 0 0 22 36V42H13V30L10 27Z" fill="#ffce80"/>
+  </g>
+  <text class="title" x="120" y="64">Архитектура Tiny Kingdoms</text>
+  <g class="key">
+    <path class="call" d="M704 53H756"/><text x="770" y="59">Вызов</text>
+    <path class="data" d="M888 53H940"/><text x="954" y="59">Передача данных</text>
+    <path class="write" d="M1172 53H1224"/><text x="1238" y="59">Изменение состояния</text>
+  </g>
+
+  <!-- Startup and scene routing -->
+  <g transform="translate(48 114)">
+    <rect class="node" width="400" height="146" rx="18"/>
+    <text class="heading" x="24" y="39">Запуск игры</text>
+    <text class="code" x="24" y="69">main.ts</text>
+    <text class="body" x="24" y="101">Создаёт MockPlatform, загружает</text>
+    <text class="body" x="24" y="127">SaveStore и запускает Phaser.</text>
+  </g>
+  <path class="call" d="M449 193H577"/>
+  <text class="label" x="514" y="177">BootScene</text>
+  <g transform="translate(580 114)">
+    <rect class="node" width="400" height="146" rx="18"/>
+    <text class="heading" x="24" y="39">Меню и карта</text>
+    <text class="code" x="24" y="69">MenuScene · ChapterMapScene</text>
+    <text class="body" x="24" y="101">Показывают доступные уровни.</text>
+    <text class="body" x="24" y="127">Передают ID уровня в BattleScene.</text>
+  </g>
+  <path class="call" d="M981 193H1109"/>
+  <text class="label" x="1046" y="177">открывают</text>
+  <g transform="translate(1112 114)">
+    <rect class="node" width="400" height="146" rx="18"/>
+    <text class="heading" x="24" y="39">Прокачка</text>
+    <text class="code" x="24" y="69">UpgradesScene · core/meta</text>
+    <text class="body" x="24" y="101">Покупает бонусы и улучшения,</text>
+    <text class="body" x="24" y="127">вызывает store.commit().</text>
+  </g>
+  <path class="call" d="M780 261V325"/>
+  <text class="label" x="857" y="300">старт боя</text>
+  <path class="write" d="M1513 187H1560V939H1515"/>
+  <g transform="translate(1547 548) rotate(-90)">
+    <text class="label edit">расходы и улучшения</text>
+  </g>
+
+  <!-- BattleScene coordinates one frame and zero or more simulation steps. -->
+  <g transform="translate(48 328)">
+    <rect class="node" width="400" height="184" rx="18"/>
+    <text class="heading" x="24" y="41">ИИ противника</text>
+    <text class="code" x="24" y="73">EnemyAI.ts · aiStep(world, ai)</text>
+    <text class="body" x="24" y="108">Выбирает цель и отдаёт приказы.</text>
+    <text class="body" x="24" y="135">В AiState хранит историю гарнизонов</text>
+    <text class="body" x="24" y="162">и время следующего решения.</text>
+  </g>
+  <path class="call" d="M579 387H451"/>
+  <text class="label" x="514" y="372">aiStep()</text>
+  <path class="data" d="M449 459H577"/>
+  <text class="label read" x="514" y="443">команды</text>
+  <g transform="translate(580 328)">
+    <rect width="400" height="184" rx="18" fill="#173c67"/>
+    <text class="heading light" x="24" y="41">Сцена боя</text>
+    <text class="code soft" x="24" y="73">BattleScene · create() / update()</text>
+    <text class="body light" x="24" y="108">Создаёт World из уровня и бонусов.</text>
+    <text class="body light" x="24" y="135">Объединяет ввод игрока и приказы</text>
+    <text class="body light" x="24" y="162">ИИ. На паузе пропускает тики.</text>
+  </g>
+  <path class="call" d="M981 387H1109"/>
+  <text class="label" x="1046" y="372">render()</text>
+  <path class="data" d="M1111 459H983"/>
+  <text class="label read" x="1046" y="443">ввод</text>
+  <g transform="translate(1112 328)">
+    <rect class="node" width="400" height="184" rx="18"/>
+    <text class="heading" x="24" y="41">Поле и интерфейс</text>
+    <text class="code" x="24" y="73">NodeView · UnitsView · BattleHUD</text>
+    <text class="body" x="24" y="108">Читают World для отрисовки узлов,</text>
+    <text class="body" x="24" y="135">войск и кнопок. Игрок отдаёт</text>
+    <text class="body" x="24" y="162">приказы свайпами и нажатиями.</text>
+  </g>
+  <path class="data" d="M91 607V515"/>
+  <text class="label read" x="167" y="566">обстановка</text>
+  <path class="write" d="M263 513V605"/>
+  <text class="label edit" x="358" y="552">обновляет</text>
+  <text class="label edit" x="358" y="576">rngState</text>
+  <path class="call" d="M612 513V605"/>
+  <text class="label" x="695" y="551">tickOnce()</text>
+  <text class="label" x="695" y="575">→ step()</text>
+  <path class="data" d="M780 607V515"/>
+  <text class="label read" x="851" y="566">TickEvent[]</text>
+  <path class="call" d="M949 513V559H1046V696H1109"/>
+  <text class="label" x="1125" y="580">при gameOver</text>
+
+  <!-- Simulation, battle state and the gameOver handler -->
+  <g transform="translate(48 608)">
+    <rect class="state" width="400" height="174" rx="18"/>
+    <use href="#database" x="24" y="19"/>
+    <text class="heading edit" x="66" y="43">World</text>
+    <text class="code edit" x="24" y="74">Состояние одного боя</text>
+    <text class="body" x="24" y="106">Узлы, войска, очки приёмов,</text>
+    <text class="body" x="24" y="132">таймеры и победитель.</text>
+    <text class="body" x="24" y="158">При перезапуске создаётся заново.</text>
+  </g>
+  <path class="write" d="M579 696H451"/>
+  <text class="label edit" x="514" y="680">меняет</text>
+  <g transform="translate(580 608)">
+    <rect class="node" width="400" height="174" rx="18"/>
+    <text class="heading" x="24" y="41">Тик симуляции · 100 мс</text>
+    <text class="code" x="24" y="73">tick.ts · step(world, commands)</text>
+    <text class="body" x="24" y="106">Проверяет и применяет команды,</text>
+    <text class="body" x="24" y="132">считает бои, движение и прирост,</text>
+    <text class="body" x="24" y="158">проверяет условия победы.</text>
+  </g>
+  <g transform="translate(1112 608)">
+    <rect class="node" width="400" height="174" rx="18"/>
+    <text class="heading" x="24" y="41">Завершение боя</text>
+    <text class="code" x="24" y="73">BattleScene.endBattle()</text>
+    <text class="body" x="24" y="106">Через core/meta начисляет награду,</text>
+    <text class="body" x="24" y="132">вызывает store.commit() и выводит</text>
+    <text class="body" x="24" y="158">итог через BattleHUD.</text>
+  </g>
+  <path class="write" d="M1312 783V859"/>
+  <text class="label edit" x="1405" y="828">награды</text>
+
+  <!-- Persistent data -->
+  <g transform="translate(1112 862)">
+    <rect class="state" width="400" height="158" rx="18"/>
+    <use href="#database" x="24" y="19"/>
+    <text class="heading edit" x="66" y="43">Progress</text>
+    <text class="code edit" x="24" y="74">Данные между боями</text>
+    <text class="body" x="24" y="108">Пройденные уровни, звёзды,</text>
+    <text class="body" x="24" y="135">кристаллы, бонусы и приёмы.</text>
+  </g>
+  <path class="data" d="M1111 939H983"/>
+  <text class="label read" x="1046" y="923">прогресс</text>
+  <g transform="translate(580 862)">
+    <rect class="node" width="400" height="158" rx="18"/>
+    <text class="heading" x="24" y="41">Сохранение</text>
+    <text class="code" x="24" y="73">SaveStore · commit() → flush()</text>
+    <text class="body" x="24" y="108">Записывает прогресс и настройки.</text>
+    <text class="body" x="24" y="135">При запуске берёт свежую копию.</text>
+  </g>
+  <path class="write" d="M579 939H451"/>
+  <text class="label edit" x="514" y="923">запись</text>
+  <g transform="translate(48 862)">
+    <rect class="node" width="400" height="158" rx="18"/>
+    <text class="heading" x="24" y="41">Хранилище браузера</text>
+    <text class="code" x="24" y="73">localStorage</text>
+    <text class="body" x="24" y="108">Одна копия пишется напрямую,</text>
+    <text class="body" x="24" y="135">вторая – через MockPlatform.</text>
+  </g>
+</svg>
